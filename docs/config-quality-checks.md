@@ -43,11 +43,12 @@ Many checks only run when a governing violation is active, via two helpers:
 
 ## Policy Builder (`check_policy_builder`)
 
-All Info / score 0 — these are best-practice recommendations. Each reports the current value.
+Mostly Info / score 0 best-practice recommendations (each reports the current value), with `learn_host_names` as the one exception.
 
 | Check (key) | Condition |
 |---|---|
 | `learningMode` | Global learning mode is not **Manual** |
+| `learn_host_names` | "Learn New Host Names" (`policy-builder-header.validHostNames`) is not enabled — **always** recommended (**Warning, score 0.5**) |
 | `learnExplicitFiletypes` | "Learn New File Types" ≠ **Always** — *only when `VIOL_FILETYPE` is blocking* |
 | `learnExplicitUrls` | "Learn New URLs" ≠ **Selective** |
 | `learnExplicitParameters` | "Learn New Parameters" ≠ **Selective** |
@@ -73,6 +74,15 @@ For every violation that carries block/alarm/learn flags:
 A violation with *all* flags off is treated as an intentional choice and **not** flagged.
 `violation_disabled` exists in the catalog but is **not currently emitted** (unused).
 
+These two correlate a blocking-settings violation with the feature config it needs
+(`check_data_guard`, `check_csrf`) — each fires only when its violation is **enforced**
+(block or alarm):
+
+| Check (key) | Condition | Severity | Score |
+|---|---|---|---|
+| `data_guard_unconfigured` | `VIOL_DATA_GUARD` enforced but Data Guard is off, or on with **no** data type/custom pattern selected to mask | Warning | 1 |
+| `csrf_unconfigured` | `VIOL_CSRF` enforced but CSRF Protection (`csrf-protection.enabled`) is not on | Warning | 1 |
+
 ## Evasions (`check_evasions`) — *only when `VIOL_EVASION` enforced*
 
 | Check (key) | Condition | Severity | Score |
@@ -97,13 +107,18 @@ Per signature set attached to the policy:
 | `sig_set_alarm` | Signature set has **logging/alarm** disabled | Info | 0 |
 | `sig_set_learn` | Signature set has **learning** disabled | Info | 0 |
 
-## Signatures (`check_signature_overview`)
+## Signatures (`check_signature_overview`, `check_server_technologies`, `check_threat_campaign`)
 
 Thresholds are based on the **count** of disabled / staged individual signatures.
+`server_technologies` and `threat_campaign` are policy-wide (always recommended) and
+grouped here under the **Signatures** section since they refine signature coverage.
 
 | Check (key) | Condition | Severity | Score |
 |---|---|---|---|
 | `signatureStaging` | Signature staging switch is **off** in blocking settings | Info | 0 |
+| `placeSignaturesInStaging` | Signature staging is **on** but "Retain previous rule enforcement and place updated rule in staging" (`placeSignaturesInStaging`) is not — *only when `signatureStaging` is on* | Warning | 0.5 |
+| `server_technologies` | **No Server Technologies configured** — always recommended so ASM applies the most relevant signatures | Warning | 0.5 |
+| `threat_campaign` | **Threat Campaigns not enabled** (`threat-campaign-settings.isEnabled` ≠ true) — always recommended | Warning | 1 |
 | `sig_disabled_low` | 1–9 signatures disabled | Info | 0 |
 | `sig_disabled_medium` | 10–29 signatures disabled | Warning | 5 |
 | `sig_disabled_high` | 30+ (but not all) disabled | **Error** | 15 |
@@ -136,15 +151,18 @@ Signature checks skip parameters whose `valueType` is `ignore`, `xml`, `json`,
 | `param_sig_disabled` | Non-wildcard parameters with signatures disabled (count) | Warning | 3 |
 | `param_sig_overrides` | Parameters carry signature overrides (count) | Info | 0 |
 | `param_file_uploads` | **`VIOL_FILE_UPLOAD`/`_IN_BODY` enforced** AND no File Upload parameter (`valueType=user-input`, `dataType=file`) | Warning | 2 |
+| `param_non_wildcard` | **`VIOL_PARAMETER` enforced** AND the only configured parameter is the wildcard `*` (no explicit parameter) | Warning | 1 |
 | `sensitive_param` | Sensitive-parameters list empty or only the default `password` entry | Warning | 2 |
 
-## Headers (`check_headers`)
+## Headers (`check_headers`, `check_host_names`)
 
 The `cookie` header is skipped. Header-length check needs `VIOL_HEADER_LENGTH` enforced.
 
 | Check (key) | Condition | Severity | Score |
 |---|---|---|---|
 | `maximumHttpHeaderLength` | Header length = `any`/0/unset while `VIOL_HEADER_LENGTH` enforced | Warning | 1 |
+| `mandatory_header_missing` | `VIOL_MANDATORY_HEADER` enforced but **no header is marked mandatory** | Warning | 1 |
+| `host_names_empty` | `VIOL_HOSTNAME` (Illegal Host Name) enforced but **no Host Names** are configured (`host-names` empty) | Warning | 1 |
 | `header_sig_disabled` | Headers with signature check disabled (count) | Warning | 1 |
 | `header_sig_overrides` | Headers carry signature overrides (count) | Info | 0 |
 
@@ -182,7 +200,11 @@ The `cookie` header is skipped. Header-length check needs `VIOL_HEADER_LENGTH` e
 |---|---|---|---|
 | `trusted_ips` | No trusted IPs configured | Info | 0 |
 
-## IP Intelligence (`check_ipi`)
+## IP Intelligence (`check_ipi`) — *only when `VIOL_MALICIOUS_IP` enforced*
+
+The whole check is now gated on the **"Access from malicious IP address"**
+(`VIOL_MALICIOUS_IP`) violation being enforced. If it isn't, IP Intelligence does
+nothing, so **none** of these suggestions are produced.
 
 | Check (key) | Condition | Severity | Score |
 |---|---|---|---|

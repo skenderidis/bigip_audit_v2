@@ -70,6 +70,13 @@ def _normalize(raw: dict) -> dict:
         "antivirus": _get(p, "antivirus", default={}) or {},
         "dataGuard": _get(p, "data-guard", "dataGuard", default={}) or {},
         "general": _get(p, "general", default={}) or {},
+        "hostNames": _get(p, "host-names", "hostNames", default=[]) or [],
+        "serverTechnologies": _get(p, "server-technologies", "serverTechnologies", default=[]) or [],
+        "threatCampaignSettings": _get(p, "threat-campaign-settings", "threatCampaignSettings", default={}) or {},
+        "threatCampaigns": _get(p, "threat-campaigns", "threatCampaigns", default=[]) or [],
+        "csrf": _get(p, "csrf-protection", "csrfProtection", default={}) or {},
+        "csrfUrls": _get(p, "csrf-urls", "csrfUrls", default=[]) or [],
+        "policyBuilderHeader": _get(p, "policy-builder-header", "policyBuilderHeader", default={}) or {},
     }
 
 
@@ -217,6 +224,11 @@ def check_policy_builder(pol: dict, cat: dict) -> list[dict]:
     if isinstance(uh, (int, float)) and not isinstance(uh, bool) and uh not in (1, 0.5):
         cur = f"{int(round(uh * 60))} min" if uh < 1 else f"{uh:g} hour(s)"
         _push(out, _emit(cat, "untrusted_loosen_hours", f"(currently: {cur})"))
+
+    # Learn New Host Names should always be enabled (per-entity header learning).
+    pbh = pol["policyBuilderHeader"]
+    if pbh.get("validHostNames") is not True:
+        _push(out, _emit(cat, "learn_host_names"))
     return out
 
 
@@ -319,6 +331,11 @@ def check_signature_overview(pol: dict, cat: dict) -> list[dict]:
     settings_ss = pol["signatureSettings"]
     if settings_ss.get("signatureStaging") is False:
         _push(out, _emit(cat, "signatureStaging"))
+    # "Retain previous rule enforcement and place updated rule in staging"
+    # (placeSignaturesInStaging) is only meaningful while signature staging is
+    # enabled; recommend it then.
+    elif settings_ss.get("signatureStaging") is True and settings_ss.get("placeSignaturesInStaging") is not True:
+        _push(out, _emit(cat, "placeSignaturesInStaging"))
 
     sigs = pol["signatures"]
     if not sigs:
@@ -406,6 +423,16 @@ def check_parameters(pol: dict, cat: dict) -> list[dict]:
     # Upload parameters has nothing for ASM to inspect.
     if not file_uploads and _violation_enforced(pol, "VIOL_FILE_UPLOAD", "VIOL_FILE_UPLOAD_IN_BODY"):
         _push(out, _emit(cat, "param_file_uploads"))
+
+    # Parameter protection enforced but only the wildcard (*) parameter exists —
+    # the customer intends to protect parameters but hasn't declared any explicit
+    # ones. Only meaningful when the Illegal Parameter violation is enforced.
+    if _violation_enforced(pol, "VIOL_PARAMETER"):
+        params = pol["parameters"]
+        has_star = any((p.get("name") or "") == "*" for p in params)
+        non_wild = [p for p in params if (p.get("name") or "") != "*"]
+        if has_star and not non_wild:
+            _push(out, _emit(cat, "param_non_wildcard"))
     return out
 
 
@@ -415,6 +442,12 @@ def check_headers(pol: dict, cat: dict) -> list[dict]:
     max_hlen = hs.get("maximumHttpHeaderLength")
     if max_hlen in (None, 0, "any") and _violation_enforced(pol, "VIOL_HEADER_LENGTH"):
         _push(out, _emit(cat, "maximumHttpHeaderLength"))
+
+    # Mandatory-header violation enforced but no header is marked mandatory —
+    # there is nothing for ASM to require.
+    if _violation_enforced(pol, "VIOL_MANDATORY_HEADER"):
+        if not any(h.get("mandatory") is True for h in pol["headers"]):
+            _push(out, _emit(cat, "mandatory_header_missing"))
 
     sig_disabled = overrides = 0
     for h in pol["headers"]:
@@ -516,6 +549,11 @@ def check_trusted_ips(pol: dict, cat: dict) -> list[dict]:
 
 def check_ipi(pol: dict, cat: dict) -> list[dict]:
     out: list[dict] = []
+    # IP Intelligence only does anything when the governing violation
+    # "Access from malicious IP address" (VIOL_MALICIOUS_IP) is enforced. If it
+    # isn't, none of the IPI suggestions (enable or per-service) are actionable.
+    if not _violation_enforced(pol, "VIOL_MALICIOUS_IP"):
+        return out
     ipi = pol["ipi"]
     if not ipi or ipi.get("enabled") is False:
         _push(out, _emit(cat, "ipi_enabled"))
@@ -594,6 +632,56 @@ def check_geolocation(pol: dict, cat: dict) -> list[dict]:
     return []
 
 
+def check_host_names(pol: dict, cat: dict) -> list[dict]:
+    """Illegal Host Name enforced but no Host Names configured."""
+    out: list[dict] = []
+    if _violation_enforced(pol, "VIOL_HOSTNAME") and not pol["hostNames"]:
+        _push(out, _emit(cat, "host_names_empty"))
+    return out
+
+
+def check_server_technologies(pol: dict, cat: dict) -> list[dict]:
+    """Server Technologies not configured — always recommended."""
+    out: list[dict] = []
+    if not pol["serverTechnologies"]:
+        _push(out, _emit(cat, "server_technologies"))
+    return out
+
+
+def check_threat_campaign(pol: dict, cat: dict) -> list[dict]:
+    """Threat Campaigns not enabled — always recommended."""
+    out: list[dict] = []
+    if pol["threatCampaignSettings"].get("isEnabled") is not True:
+        _push(out, _emit(cat, "threat_campaign"))
+    return out
+
+
+def check_data_guard(pol: dict, cat: dict) -> list[dict]:
+    """Data Guard (Information Leakage) violation enforced but Data Guard not
+    actually configured (disabled, or on with nothing selected to mask)."""
+    out: list[dict] = []
+    if not _violation_enforced(pol, "VIOL_DATA_GUARD"):
+        return out
+    dg = pol["dataGuard"]
+    configured = dg.get("enabled") is True and (
+        dg.get("creditCardNumbers")
+        or dg.get("usSocialSecurityNumbers")
+        or (dg.get("customPatterns") and dg.get("customPatternsList")))
+    if not configured:
+        _push(out, _emit(cat, "data_guard_unconfigured"))
+    return out
+
+
+def check_csrf(pol: dict, cat: dict) -> list[dict]:
+    """CSRF violation enforced but CSRF Protection not configured."""
+    out: list[dict] = []
+    if not _violation_enforced(pol, "VIOL_CSRF"):
+        return out
+    if pol["csrf"].get("enabled") is not True:
+        _push(out, _emit(cat, "csrf_unconfigured"))
+    return out
+
+
 ALL_CHECKS = [
     check_overview,
     check_policy_builder,
@@ -614,6 +702,11 @@ ALL_CHECKS = [
     check_file_types,
     check_redirection_domains,
     check_geolocation,
+    check_host_names,
+    check_server_technologies,
+    check_threat_campaign,
+    check_data_guard,
+    check_csrf,
 ]
 
 

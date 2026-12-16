@@ -537,5 +537,68 @@
     "section": "Blocking Settings",
     "score": 0,
     "txt": "Violation has alarming and blocking disabled."
+  },
+  "host_names_empty": {
+    "name": "host_names_empty",
+    "severity": "warning",
+    "section": "Headers",
+    "score": 1,
+    "txt": "The Illegal Host Name violation is enforced but no Host Names are configured. Add the application's host name(s) so the violation can be applied."
+  },
+  "mandatory_header_missing": {
+    "name": "mandatory_header_missing",
+    "severity": "warning",
+    "section": "Headers",
+    "score": 1,
+    "txt": "The Mandatory HTTP Header violation is enforced but no header is marked as mandatory. Mark at least one header as mandatory so the violation can be applied."
+  },
+  "learn_host_names": {
+    "name": "learn_host_names",
+    "severity": "warning",
+    "section": "Policy Builder",
+    "score": 0.5,
+    "txt": "(Learn New Host Names) is not enabled under the Headers learning settings. It is recommended to keep it enabled."
+  },
+  "param_non_wildcard": {
+    "name": "param_non_wildcard",
+    "severity": "warning",
+    "section": "Parameters",
+    "score": 1,
+    "txt": "Parameter protection is enforced but only the wildcard (*) Parameter is configured. Add at least one explicit (non-wildcard) Parameter."
+  },
+  "server_technologies": {
+    "name": "server_technologies",
+    "severity": "warning",
+    "section": "Signatures",
+    "score": 0.5,
+    "txt": "No Server Technologies are configured. Configuring the server technologies in use lets ASM apply the most relevant attack signatures."
+  },
+  "threat_campaign": {
+    "name": "threat_campaign",
+    "severity": "warning",
+    "section": "Signatures",
+    "score": 1,
+    "txt": "Threat Campaigns are not enabled. It is recommended to enable Threat Campaigns for protection against known active attack campaigns."
+  },
+  "data_guard_unconfigured": {
+    "name": "data_guard_unconfigured",
+    "severity": "warning",
+    "section": "Blocking Settings",
+    "score": 1,
+    "txt": "The Data Guard (Information Leakage) violation is enforced but Data Guard is not configured. Enable Data Guard and select the data types/patterns to mask."
+  },
+  "csrf_unconfigured": {
+    "name": "csrf_unconfigured",
+    "severity": "warning",
+    "section": "Blocking Settings",
+    "score": 1,
+    "txt": "The CSRF violation is enforced but CSRF Protection is not configured. Enable CSRF Protection and define the URLs to protect."
+  },
+  "placeSignaturesInStaging": {
+    "name": "placeSignaturesInStaging",
+    "severity": "warning",
+    "section": "Signatures",
+    "score": 0.5,
+    "txt": "It is recommended to select (Retain previous rule enforcement and place updated rule in staging) under Signature Settings, so updated signatures are placed in staging instead of being enforced immediately."
   }
 }
