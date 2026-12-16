@@ -1,4 +1,18 @@
 {
+  "file_type_non_wildcard": {
+    "name": "file_type_non_wildcard",
+    "severity": "warning",
+    "section": "File Types",
+    "score": 1,
+    "txt": "The Illegal File Type violation is enforced but no explicit (non-wildcard) File Type is configured. Add at least one specific File Type."
+  },
+  "file_type_no_length": {
+    "name": "file_type_no_length",
+    "severity": "warning",
+    "section": "File Types",
+    "score": 0.5,
+    "txt": "One or more allowed File Types have no length limits configured (URL, Query String, POST Data and Request are all unset); length violations will not be applied to them."
+  },
   "geo_count": {
     "name": "geo_count",
     "severity": "warning",

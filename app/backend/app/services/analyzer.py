@@ -543,6 +543,27 @@ def check_file_types(pol: dict, cat: dict) -> list[dict]:
     staged = [f for f in ft if f.get("performStaging")]
     if staged:
         _push(out, _emit(cat, "file_type_staging", f"({len(staged)} in staging)"))
+
+    # At least one explicit (non-wildcard) file type must exist.
+    non_wild = [f for f in ft if (f.get("name") or "") != "*"]
+    if not non_wild:
+        _push(out, _emit(cat, "file_type_non_wildcard"))
+
+    # Allowed, non-wildcard file types should carry length limits. Flag those
+    # whose URL / Query String / POST Data / Request lengths are ALL unset.
+    def _len_unset(f: dict) -> bool:
+        vals = (
+            f.get("urlLength", f.get("url-length")),
+            f.get("queryStringLength", f.get("query-string-length")),
+            f.get("postDataLength", f.get("post-data-length")),
+            f.get("requestLength", f.get("request-length")),
+        )
+        return all(v in (None, 0, "0", "", "any") for v in vals)
+
+    no_len = [f for f in non_wild
+              if (f.get("type") or "").lower() == "allowed" and _len_unset(f)]
+    if no_len:
+        _push(out, _emit(cat, "file_type_no_length", f"({len(no_len)} affected)"))
     return out
 
 

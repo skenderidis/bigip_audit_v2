@@ -22,9 +22,47 @@ File Types is skipped entirely.
 | 1 | **Wildcard present** (`file_type_star`) | A file type named `*` exists | **Error** | 3 | "The File Type wildcard (*) needs to be removed for the Illegal File Type Extension violation to be enforced." |
 | 2 | **Both lists maintained** (`both_file_types`) | The policy has **both** `allowed` *and* `disallowed` file types | Info | 0 | "There is no need to maintain both Allowed and Disallowed File Types. Please use only one of them." |
 | 3 | **Still in staging** (`file_type_staging`) | One or more file types have `performStaging = true` | **Warning** | 0.5 | "File Type is still on Staging. Length violations will not be applied." (reports the count in staging) |
+| 4 | **No explicit file type** (`file_type_non_wildcard`) | No file type exists whose name ≠ `*` (empty list, or only the wildcard) | **Warning** | 1 | "The Illegal File Type violation is enforced but no explicit (non-wildcard) File Type is configured. Add at least one specific File Type." |
 
 ### Related File-Types check (lives under "Policy Builder", not "File Types")
 
 | Check (key) | Condition | Severity | Score | Message |
 |---|---|---|---|---|
 | **Learn New File Types** (`learnExplicitFiletypes`) | Only when `VIOL_FILETYPE` is **blocking**, and the learning mode isn't `Always` | Info | 0 | "We recommend that you configure (Learn New File Types) to (Always)." |
+
+## File Type Lengths
+
+Each File Type entity carries four **length limits**:
+
+| Field (policy key) | Meaning |
+|---|---|
+| **URL Len** (`urlLength`) | Max URL length allowed for requests of this file type |
+| **Query Len** (`queryStringLength`) | Max query-string length |
+| **POST Len** (`postDataLength`) | Max POST data length |
+| **Request Len** (`requestLength`) | Max total request length |
+
+### What the tool does with them
+
+The four length values are **displayed per file type** in the generated report — in
+the DOCX report's "File Types" table, as columns `URL Len`, `Query Len`, `POST Len`,
+`Request Len` (`app/backend/app/services/report_docx.py`, "File Types" section:
+*"File-type entities and their length limits."*).
+
+They are also **scored** by the analyzer:
+
+| Check (catalog key) | Condition that triggers a finding | Severity | Score | Message |
+|---|---|---|---|---|
+| **No length limits** (`file_type_no_length`) | An **allowed**, non-wildcard file type has **all four** lengths (`urlLength`, `queryStringLength`, `postDataLength`, `requestLength`) unset / `any` / 0. Fires if **≥1** such file type exists; reports how many are affected. | **Warning** | 0.5 | "One or more allowed File Types have no length limits configured (URL, Query String, POST Data and Request are all unset); length violations will not be applied to them." |
+
+Notes on scope:
+- Only **allowed**-type file types are considered — length limits on a `disallowed`
+  file type are moot (it's blocked regardless).
+- The `*` wildcard entity is **excluded** (it's owned by the File Types rules above).
+- Both camelCase (`urlLength`) and hyphenated (`url-length`) key shapes are handled.
+
+### Related nuance
+
+The File Types **staging** check ties directly to lengths — its message is:
+*"File Type is still on Staging. Length violations will not be applied."* So while a
+file type is in staging, these length limits are effectively **not enforced** (that
+staging finding is already documented under File Types above).
