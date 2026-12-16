@@ -1,92 +1,248 @@
 # Config Quality Checks
 
-This document describes the configuration-quality checks the BIG-IP WAF audit tool
-performs on an ASM / Advanced WAF policy, organized by policy entity.
+This document describes **everything the BIG-IP WAF audit tool evaluates** on an
+ASM / Advanced WAF policy. Use it to review current coverage and decide where to add
+more.
 
-## File Types
+There are **two layers**:
 
-**File Types** is the policy entity that lists allowed/disallowed file extensions
-(`html`, `php`, `js`, etc.). The checks below are implemented in
-`app/backend/app/services/analyzer.py` (`check_file_types`).
+1. **Config-quality checks** — per-entity rules in
+   `app/backend/app/services/analyzer.py`. Each produces a finding with a
+   `severity` (info / warning / error) and a `score`, both pulled from the
+   **tunable violation catalog** (`app/backend/app/data/violation_list.json`), so a
+   user can change them in **Settings**. Scores feed the overall **WAF Score**.
+2. **Template coverage** — `compare_to_template()` measures how much of the
+   protection a chosen template (Level 1/2/3) intends to block is actually blocked,
+   expressed as a **risk %**.
 
-### Precondition
+> **Note on values:** the severities/scores below are the current shipped catalog
+> values. They are tunable per deployment, so a live device may differ.
 
-The File Types checks only run **if the `Illegal File Type Extension` violation
-(`VIOL_FILETYPE`) is enforced** in the policy. If that violation isn't enforced,
-File Types is skipped entirely.
+## How checks are gated
 
-### What we evaluate for File Types
+Many checks only run when a governing violation is active, via two helpers:
 
-| # | Check (catalog key) | Condition that triggers a finding | Severity | Score | Message |
-|---|---|---|---|---|---|
-| 1 | **Wildcard present** (`file_type_star`) | A file type named `*` exists | **Error** | 3 | "The File Type wildcard (*) needs to be removed for the Illegal File Type Extension violation to be enforced." |
-| 2 | **Both lists maintained** (`both_file_types`) | The policy has **both** `allowed` *and* `disallowed` file types | Info | 0 | "There is no need to maintain both Allowed and Disallowed File Types. Please use only one of them." |
-| 3 | **Still in staging** (`file_type_staging`) | One or more file types have `performStaging = true` | **Warning** | 0.5 | "File Type is still on Staging. Length violations will not be applied." (reports the count in staging) |
-| 4 | **No explicit file type** (`file_type_non_wildcard`) | No file type exists whose name ≠ `*` (empty list, or only the wildcard) | **Warning** | 1 | "The Illegal File Type violation is enforced but no explicit (non-wildcard) File Type is configured. Add at least one specific File Type." |
+- **`_violation_enforced(pol, NAME…)`** — true if the violation is set to **block or
+  alarm**, or is listed with no explicit flags (policy default). Absent or
+  explicitly-off violations count as *not* enforced.
+- **`_violation_blocking(pol, NAME)`** — true only when the violation is set to
+  **block** (not merely alarm).
 
-### Related File-Types check (lives under "Policy Builder", not "File Types")
+---
 
-| Check (key) | Condition | Severity | Score | Message |
-|---|---|---|---|---|
-| **Learn New File Types** (`learnExplicitFiletypes`) | Only when `VIOL_FILETYPE` is **blocking**, and the learning mode isn't `Always` | Info | 0 | "We recommend that you configure (Learn New File Types) to (Always)." |
+## Overview (`check_overview`)
 
-## File Type Lengths
+| Check (key) | Condition | Severity | Score |
+|---|---|---|---|
+| `enforcementMode` | Policy is in **transparent** mode (nothing blocks) | **Error** | 100 |
+| `caseInsensitive` | Policy is case-sensitive | Info | 0 |
+| `brute_force` | Brute Force protection is disabled | Warning | 1 |
+| `brute_force_login` | Brute Force enabled but **no Login Pages** configured | Warning | 1 |
+| `icap` | Antivirus/ICAP inspection disabled — *only when `VIOL_VIRUS` enforced* | Warning | 2 |
+| `icap_server` | No Antivirus server configured — *only when `VIOL_VIRUS` enforced* | Warning | 2 |
 
-Each File Type entity carries four **length limits**:
+## Policy Builder (`check_policy_builder`)
 
-| Field (policy key) | Meaning |
+All Info / score 0 — these are best-practice recommendations. Each reports the current value.
+
+| Check (key) | Condition |
 |---|---|
-| **URL Len** (`urlLength`) | Max URL length allowed for requests of this file type |
-| **Query Len** (`queryStringLength`) | Max query-string length |
-| **POST Len** (`postDataLength`) | Max POST data length |
-| **Request Len** (`requestLength`) | Max total request length |
+| `learningMode` | Global learning mode is not **Manual** |
+| `learnExplicitFiletypes` | "Learn New File Types" ≠ **Always** — *only when `VIOL_FILETYPE` is blocking* |
+| `learnExplicitUrls` | "Learn New URLs" ≠ **Selective** |
+| `learnExplicitParameters` | "Learn New Parameters" ≠ **Selective** |
+| `learnExplicitCookies` | "Learn New Cookies" ≠ **Selective** |
+| `parameterLearningLevel` | "Parameter Learning Level" ≠ **Global** |
+| `parametersIntegerValue` | "Learn Integer Parameter values" is enabled |
+| `learnExplicitRedirectionDomains` | "Learn New Redirection Domains" = **Always** — *only when `VIOL_REDIRECT` is blocking* |
+| `trusted_loosen_source` | Untrusted "different sources" ≠ 100 |
+| `trusted_loosen_hours` | Trusted "min hours between samples" ≠ 0 |
+| `untrusted_loosen_hours` | Untrusted "min hours between samples" not in {1 hour, 30 min} |
 
-### What the tool does with them
+## Blocking Settings (`check_blocking_settings`)
 
-The four length values are **displayed per file type** in the generated report — in
-the DOCX report's "File Types" table, as columns `URL Len`, `Query Len`, `POST Len`,
-`Request Len` (`app/backend/app/services/report_docx.py`, "File Types" section:
-*"File-type entities and their length limits."*).
+For every violation that carries block/alarm/learn flags:
 
-They are also **scored** by the analyzer:
+| Check (key) | Condition | Severity | Score |
+|---|---|---|---|
+| `violation_alarm_block` | Partly active but **both alarm and block off** | Info | 0 |
+| `violation_alarm` | **Alarm off** (block on) — acts silently | Info | 0 |
+| `violation_block` | **Block off** while alarm on and policy enforcing (skipped in transparent mode) | Info | 0 |
+| `violation_learn` | **Learn off** | Info | 0 |
 
-| Check (catalog key) | Condition that triggers a finding | Severity | Score | Message |
-|---|---|---|---|---|
-| **No length limits** (`file_type_no_length`) | An **allowed**, non-wildcard file type has **all four** lengths (`urlLength`, `queryStringLength`, `postDataLength`, `requestLength`) unset / `any` / 0. Fires if **≥1** such file type exists; reports how many are affected. | **Warning** | 0.5 | "One or more allowed File Types have no length limits configured (URL, Query String, POST Data and Request are all unset); length violations will not be applied to them." |
+A violation with *all* flags off is treated as an intentional choice and **not** flagged.
+`violation_disabled` exists in the catalog but is **not currently emitted** (unused).
 
-Notes on scope:
-- Only **allowed**-type file types are considered — length limits on a `disallowed`
-  file type are moot (it's blocked regardless).
-- The `*` wildcard entity is **excluded** (it's owned by the File Types rules above).
-- Both camelCase (`urlLength`) and hyphenated (`url-length`) key shapes are handled.
+## Evasions (`check_evasions`) — *only when `VIOL_EVASION` enforced*
 
-## Parameters
+| Check (key) | Condition | Severity | Score |
+|---|---|---|---|
+| `evasions_disabled` | **Half or more** (but not all) evasion techniques disabled | Info | 0 |
+| `all_evasions_disabled` | **All** evasion techniques disabled | **Error** | 5 |
 
-Checks on the policy's **Parameters** entity. Implemented in
-`app/backend/app/services/analyzer.py` (`check_parameters` and
-`check_sensitive_parameters`). The signature-related checks skip parameters whose
-`valueType` is `ignore`, `xml`, `json`, `dynamic-content`, or `static-content`
-(attack signatures don't apply to those).
+## HTTP Compliance (`check_compliance`) — *only when `VIOL_HTTP_PROTOCOL` enforced*
 
-### What we evaluate for Parameters
+| Check (key) | Condition | Severity | Score |
+|---|---|---|---|
+| `compliance_disabled` | **Half or more** (but not all) HTTP compliance checks disabled | Info | 0 |
+| `all_compliance_disabled` | **All** HTTP compliance checks disabled | **Error** | 5 |
 
-| # | Check (catalog key) | Condition that triggers a finding | Severity | Score | Message |
-|---|---|---|---|---|---|
-| 1 | **Wildcard in staging** (`param_star_staging`) | The `*` wildcard parameter has `performStaging = true` | **Error** | 20 | "Wildcard (*) Parameter is still on staging." |
-| 2 | **Wildcard signatures off** (`param_star_sig_disabled`) | The `*` wildcard parameter has `attackSignaturesCheck = false` | **Error** | 20 | "Wildcard (*) Parameter has the attack signature disabled." |
-| 3 | **Parameters in staging** (`param_staging`) | One or more non-wildcard parameters have `performStaging = true` | **Warning** | 5 | "Parameters are still in staging mode which will prevent attack signatures from being enforced." (reports the count) |
-| 4 | **Signatures disabled** (`param_sig_disabled`) | One or more non-wildcard parameters have `attackSignaturesCheck = false` | **Warning** | 3 | "Parameters have their attack signatures disabled." (reports the count) |
-| 5 | **Signature overrides** (`param_sig_overrides`) | One or more parameters carry `signatureOverrides` | Info | 0 | "Parameters have attack signatures overrides." (reports the count) |
-| 6 | **No File Upload parameter** (`param_file_uploads`) | `VIOL_FILE_UPLOAD` (or `VIOL_FILE_UPLOAD_IN_BODY`) is **enforced** AND no parameter is configured as File Upload (`valueType = user-input`, `dataType = file`) | **Warning** | 2 | "No Parameters have been configured as (File Upload). Therefore ASM cannot mitigate (Illegal File Content upload) violations." |
-| 7 | **Sensitive parameters** (`sensitive_param`) | The sensitive-parameters list is empty or contains only the default `password` entry | **Warning** | 2 | "There is only the default configuration for the sensitive parameters. Please add all the password related parameters to the list." |
+## Signature Sets (`check_signature_sets`)
 
-Note on check #6: it is **conditional** on the file-upload violation being enforced —
-a policy that doesn't enforce "Disallowed file upload content detected" has nothing
-for ASM to inspect, so the finding stays silent in that case.
+Per signature set attached to the policy:
 
-### Related nuance
+| Check (key) | Condition | Severity | Score |
+|---|---|---|---|
+| `sig_set_block` | Signature set has **blocking** disabled | Info | 0 |
+| `sig_set_alarm` | Signature set has **logging/alarm** disabled | Info | 0 |
+| `sig_set_learn` | Signature set has **learning** disabled | Info | 0 |
 
-The File Types **staging** check ties directly to lengths — its message is:
-*"File Type is still on Staging. Length violations will not be applied."* So while a
-file type is in staging, these length limits are effectively **not enforced** (that
-staging finding is already documented under File Types above).
+## Signatures (`check_signature_overview`)
+
+Thresholds are based on the **count** of disabled / staged individual signatures.
+
+| Check (key) | Condition | Severity | Score |
+|---|---|---|---|
+| `signatureStaging` | Signature staging switch is **off** in blocking settings | Info | 0 |
+| `sig_disabled_low` | 1–9 signatures disabled | Info | 0 |
+| `sig_disabled_medium` | 10–29 signatures disabled | Warning | 5 |
+| `sig_disabled_high` | 30+ (but not all) disabled | **Error** | 15 |
+| `sig_disabled_all` | **All** signatures disabled | **Error** | 100 |
+| `sig_staging_low` | 1–9 signatures in staging | Info | 0 |
+| `sig_staging_medium` | 10–29 in staging | Warning | 9 |
+| `sig_staging_high` | 30+ (but not all) in staging | **Error** | 19 |
+| `sig_staging_all` | **All** signatures in staging | **Error** | 100 |
+
+## URLs (`check_urls`)
+
+| Check (key) | Condition | Severity | Score |
+|---|---|---|---|
+| `url_star_staging` | Wildcard `*` URL in staging | **Error** | 8 |
+| `url_star_sig_disabled` | Wildcard `*` URL has signatures disabled | **Error** | 8 |
+| `url_staging` | Non-wildcard URLs in staging (count reported) | Warning | 3 |
+| `url_sig_disabled` | Non-wildcard URLs with signatures disabled (count) | Warning | 3 |
+| `url_sig_overrides` | URLs carry signature overrides (count) | Info | 0 |
+
+## Parameters (`check_parameters` + `check_sensitive_parameters`)
+
+Signature checks skip parameters whose `valueType` is `ignore`, `xml`, `json`,
+`dynamic-content`, or `static-content`.
+
+| Check (key) | Condition | Severity | Score |
+|---|---|---|---|
+| `param_star_staging` | Wildcard `*` parameter in staging | **Error** | 20 |
+| `param_star_sig_disabled` | Wildcard `*` parameter has signatures disabled | **Error** | 20 |
+| `param_staging` | Non-wildcard parameters in staging (count) | Warning | 5 |
+| `param_sig_disabled` | Non-wildcard parameters with signatures disabled (count) | Warning | 3 |
+| `param_sig_overrides` | Parameters carry signature overrides (count) | Info | 0 |
+| `param_file_uploads` | **`VIOL_FILE_UPLOAD`/`_IN_BODY` enforced** AND no File Upload parameter (`valueType=user-input`, `dataType=file`) | Warning | 2 |
+| `sensitive_param` | Sensitive-parameters list empty or only the default `password` entry | Warning | 2 |
+
+## Headers (`check_headers`)
+
+The `cookie` header is skipped. Header-length check needs `VIOL_HEADER_LENGTH` enforced.
+
+| Check (key) | Condition | Severity | Score |
+|---|---|---|---|
+| `maximumHttpHeaderLength` | Header length = `any`/0/unset while `VIOL_HEADER_LENGTH` enforced | Warning | 1 |
+| `header_sig_disabled` | Headers with signature check disabled (count) | Warning | 1 |
+| `header_sig_overrides` | Headers carry signature overrides (count) | Info | 0 |
+
+## Cookies (`check_cookies`)
+
+| Check (key) | Condition | Severity | Score |
+|---|---|---|---|
+| `maximumCookieHeaderLength` | Cookie length = `any`/0/unset while `VIOL_COOKIE_LENGTH` enforced | Warning | 1 |
+| `enforced_cookies` | No **enforced** cookies while `VIOL_ASM_COOKIE_MODIFIED` enforced | **Error** | 4 |
+| `cookie_star_staging` | Wildcard `*` cookie in staging | Warning | 2 |
+| `cookie_star_sig_disabled` | Wildcard `*` cookie has signatures disabled | Warning | 1 |
+| `staged_cookies` | Non-wildcard cookies in staging (count) | Warning | 1 |
+| `cookie_sig_disabled` | Non-wildcard cookies with signatures disabled (count) | Warning | 1 |
+| `cookie_sig_overrides` | Cookies carry signature overrides (count) | Info | 0 |
+| `insertSameSiteAttribute` | Cookies with SameSite = none (count) | Info | 0 |
+| `securedOverHttpsConnection` | Cookies without the Secure flag (count) | Info | 0 |
+| `accessibleOnlyThroughTheHttpProtocol` | Cookies without the HTTPOnly flag (count) | Info | 0 |
+
+## Methods (`check_methods`) — *only when `VIOL_METHOD` enforced*
+
+| Check (key) | Condition | Severity | Score |
+|---|---|---|---|
+| `delete_method` | `DELETE` configured as an allowed method | Warning | 1 |
+| `methods_count` | More than 6 allowed methods configured | Info | 0 |
+
+## Response Codes (`check_response_codes`)
+
+| Check (key) | Condition | Severity | Score |
+|---|---|---|---|
+| `methods_count` *(reused)* | More than 10 allowed response codes | Info | 0 |
+
+## Trusted IPs (`check_trusted_ips`)
+
+| Check (key) | Condition | Severity | Score |
+|---|---|---|---|
+| `trusted_ips` | No trusted IPs configured | Info | 0 |
+
+## IP Intelligence (`check_ipi`)
+
+| Check (key) | Condition | Severity | Score |
+|---|---|---|---|
+| `ipi_enabled` | IP Intelligence disabled | Warning | 0 |
+| `ipi_services_disabled` | Some (not all) IPI categories have blocking off (count) | Info | 0 |
+| `all_ipi_services_disabled` | **All** IPI categories have blocking off | **Error** | 5 |
+
+## File Types (`check_file_types`) — *only when `VIOL_FILETYPE` enforced*
+
+| Check (key) | Condition | Severity | Score |
+|---|---|---|---|
+| `file_type_star` | A file type named `*` (wildcard) exists | **Error** | 3 |
+| `both_file_types` | Policy maintains **both** allowed and disallowed lists | Info | 0 |
+| `file_type_staging` | One or more file types in staging (count) | Warning | 0.5 |
+| `file_type_non_wildcard` | No explicit (non-wildcard) file type exists — empty list or only `*` | Warning | 1 |
+
+### File Type Lengths
+
+Each file type carries four length limits: `urlLength`, `queryStringLength`,
+`postDataLength`, `requestLength`. They are **displayed per file type** in the DOCX
+report, and scored by:
+
+| Check (key) | Condition | Severity | Score |
+|---|---|---|---|
+| `file_type_no_length` | An **allowed**, non-wildcard file type has **all four** lengths unset/`any`/0 (count reported). Wildcard excluded; `disallowed` types excluded; camelCase and hyphenated keys handled. | Warning | 0.5 |
+
+## Redirection Domains (`check_redirection_domains`)
+
+| Check (key) | Condition | Severity | Score |
+|---|---|---|---|
+| `redirectionProtectionEnabled` | Redirection protection not enabled | Warning | 1 |
+| `wildcard_domain` | A `*` wildcard redirection domain exists while `VIOL_REDIRECT` enforced | Warning | 1 |
+
+## Geolocation (`check_geolocation`) — *only when `VIOL_GEOLOCATION` enforced*
+
+| Check (key) | Condition | Severity | Score |
+|---|---|---|---|
+| `geo_count` | No countries configured on the disallowed list | Warning | 1 |
+
+---
+
+## Template coverage & risk score (`compare_to_template`)
+
+Separate from the per-entity checks above. Given a template (Level 1/2/3) that lists
+the violations it intends to **block** (`VIOL_* = yes`), each wanted violation is
+classified against the policy:
+
+| State | Meaning | Weight |
+|---|---|---|
+| **covered** | Violation blocks (`block:true`, or listed at policy default) | 0.0 |
+| **partial** | Enabled but alarm-only (block off) | 0.5 |
+| **missing** | Explicitly off, or absent from the policy entirely | 1.0 |
+
+**`risk = 100 × Σ(weights) / (count of template-wanted violations)`** — the percentage
+of intended protection that is absent. Policy-wide transparent mode is deliberately
+**excluded** here (it's a config-quality issue reflected in the WAF Score instead).
+
+This is where violations like **"Disallowed file upload content detected"**
+(`VIOL_FILE_UPLOAD`) and its `_IN_BODY` sibling are evaluated for coverage — they are
+template-wanted at **Level 2 and Level 3**, not at Level 1.
+
+`strengths()` additionally produces positive highlights of what the policy already
+gets right, for the report summary.
