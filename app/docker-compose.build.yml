@@ -1,0 +1,20 @@
+# ──────────────────────────────────────────────────────────────────────────
+# Build override — build the backend and web images from local source instead
+# of pulling the prebuilt images from Docker Hub.
+#
+# Requires the full repo checked out (this override adds the build contexts).
+# Use it together with the base compose file:
+#
+#     docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+#
+# The `image:` names are inherited from the base file, so a local build is
+# tagged exactly like the published image.
+# ──────────────────────────────────────────────────────────────────────────
+name: adsp-audit
+
+services:
+  backend:
+    build: ./backend
+
+  web:
+    build: ./frontend

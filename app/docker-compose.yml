@@ -6,6 +6,12 @@
 #
 # Config comes from a .env file next to this file (copy .env.example → .env).
 # Only the web port is published; the browser talks to a single origin.
+#
+# This file PULLS prebuilt images from Docker Hub — the easy path. You only need
+# this file + a .env:
+#     docker compose up -d
+# To build the images from source instead, add the build override:
+#     docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 # ──────────────────────────────────────────────────────────────────────────
 name: adsp-audit
 
@@ -26,7 +32,7 @@ services:
       retries: 10
 
   backend:
-    build: ./backend
+    image: skenderidis/bigip-audit-backend:latest
     restart: unless-stopped
     depends_on:
       db:
@@ -61,7 +67,7 @@ services:
       start_period: 30s
 
   web:
-    build: ./frontend
+    image: skenderidis/bigip-audit-web:latest
     restart: unless-stopped
     depends_on:
       - backend

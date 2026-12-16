@@ -152,19 +152,47 @@ device.
 
 ## Getting started (Docker)
 
-> The runnable stack (backend, frontend, `docker-compose.yml`) lives in the
-> **`app/`** folder — adjust the path below if you named it differently.
+The stack is three health-checked services — nginx **web**, FastAPI **backend**,
+and **PostgreSQL**. There are two ways to run it: **prebuilt images from Docker
+Hub** (easiest — nothing to compile) or **build from source**.
 
 Prerequisites: Docker Engine 24+ with the Compose plugin.
 
+### Option A — Prebuilt images (recommended)
+
+No source checkout needed — just the compose file and an `.env`:
+
 ```bash
-cd app
-cp .env.example .env
+# Grab the compose file and an env template
+curl -O https://raw.githubusercontent.com/skenderidis/bigip_audit_v2/main/app/docker-compose.yml
+curl -o .env https://raw.githubusercontent.com/skenderidis/bigip_audit_v2/main/app/.env.example
+
 # Edit .env and set: POSTGRES_PASSWORD, SECRET_KEY, FIRST_ADMIN_PASSWORD
 #   generate a SECRET_KEY:  python3 -c "import secrets; print(secrets.token_urlsafe(48))"
 
-docker compose up -d --build
+docker compose up -d        # pulls the prebuilt images from Docker Hub
 ```
+
+Images (multi-arch — **amd64 + arm64**, so they run on x86 servers and Apple
+Silicon alike):
+[`skenderidis/bigip-audit-backend`](https://hub.docker.com/r/skenderidis/bigip-audit-backend)
+and [`skenderidis/bigip-audit-web`](https://hub.docker.com/r/skenderidis/bigip-audit-web).
+To update later: `docker compose pull && docker compose up -d`.
+
+### Option B — Build from source
+
+Clone the repo and build the images locally using the build override file:
+
+```bash
+git clone https://github.com/skenderidis/bigip_audit_v2
+cd bigip_audit_v2/app
+cp .env.example .env
+# Edit .env as above (POSTGRES_PASSWORD, SECRET_KEY, FIRST_ADMIN_PASSWORD)
+
+docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+```
+
+### First login
 
 Open **http://localhost:5175** and sign in with `FIRST_ADMIN_USERNAME` /
 `FIRST_ADMIN_PASSWORD`. Change the password in-app (user menu → Change
