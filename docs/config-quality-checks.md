@@ -60,6 +60,30 @@ Notes on scope:
 - The `*` wildcard entity is **excluded** (it's owned by the File Types rules above).
 - Both camelCase (`urlLength`) and hyphenated (`url-length`) key shapes are handled.
 
+## Parameters
+
+Checks on the policy's **Parameters** entity. Implemented in
+`app/backend/app/services/analyzer.py` (`check_parameters` and
+`check_sensitive_parameters`). The signature-related checks skip parameters whose
+`valueType` is `ignore`, `xml`, `json`, `dynamic-content`, or `static-content`
+(attack signatures don't apply to those).
+
+### What we evaluate for Parameters
+
+| # | Check (catalog key) | Condition that triggers a finding | Severity | Score | Message |
+|---|---|---|---|---|---|
+| 1 | **Wildcard in staging** (`param_star_staging`) | The `*` wildcard parameter has `performStaging = true` | **Error** | 20 | "Wildcard (*) Parameter is still on staging." |
+| 2 | **Wildcard signatures off** (`param_star_sig_disabled`) | The `*` wildcard parameter has `attackSignaturesCheck = false` | **Error** | 20 | "Wildcard (*) Parameter has the attack signature disabled." |
+| 3 | **Parameters in staging** (`param_staging`) | One or more non-wildcard parameters have `performStaging = true` | **Warning** | 5 | "Parameters are still in staging mode which will prevent attack signatures from being enforced." (reports the count) |
+| 4 | **Signatures disabled** (`param_sig_disabled`) | One or more non-wildcard parameters have `attackSignaturesCheck = false` | **Warning** | 3 | "Parameters have their attack signatures disabled." (reports the count) |
+| 5 | **Signature overrides** (`param_sig_overrides`) | One or more parameters carry `signatureOverrides` | Info | 0 | "Parameters have attack signatures overrides." (reports the count) |
+| 6 | **No File Upload parameter** (`param_file_uploads`) | `VIOL_FILE_UPLOAD` (or `VIOL_FILE_UPLOAD_IN_BODY`) is **enforced** AND no parameter is configured as File Upload (`valueType = user-input`, `dataType = file`) | **Warning** | 2 | "No Parameters have been configured as (File Upload). Therefore ASM cannot mitigate (Illegal File Content upload) violations." |
+| 7 | **Sensitive parameters** (`sensitive_param`) | The sensitive-parameters list is empty or contains only the default `password` entry | **Warning** | 2 | "There is only the default configuration for the sensitive parameters. Please add all the password related parameters to the list." |
+
+Note on check #6: it is **conditional** on the file-upload violation being enforced —
+a policy that doesn't enforce "Disallowed file upload content detected" has nothing
+for ASM to inspect, so the finding stays silent in that case.
+
 ### Related nuance
 
 The File Types **staging** check ties directly to lengths — its message is:
