@@ -401,7 +401,10 @@ def check_parameters(pol: dict, cat: dict) -> list[dict]:
         _push(out, _emit(cat, "param_sig_disabled", f"({sig_disabled} parameter(s))"))
     if overrides:
         _push(out, _emit(cat, "param_sig_overrides", f"({overrides} parameter(s))"))
-    if not file_uploads:
+    # Only meaningful when the file-upload violation is actually enforced: a
+    # policy that enforces "Disallowed file upload content" but has no File
+    # Upload parameters has nothing for ASM to inspect.
+    if not file_uploads and _violation_enforced(pol, "VIOL_FILE_UPLOAD", "VIOL_FILE_UPLOAD_IN_BODY"):
         _push(out, _emit(cat, "param_file_uploads"))
     return out
 

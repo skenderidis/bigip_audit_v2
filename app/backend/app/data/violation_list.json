@@ -351,9 +351,9 @@
   },
   "param_file_uploads": {
     "name": "param_file_uploads",
-    "severity": "info",
+    "severity": "warning",
     "section": "Parameters",
-    "score": 0,
+    "score": 2,
     "txt": "No Parameters have been configured as (File Upload).Therefore ASM cannot mitigate (Illegal File Content upload) violations."
   },
   "url_star_staging": {
