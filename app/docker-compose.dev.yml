@@ -1,0 +1,51 @@
+# ──────────────────────────────────────────────────────────────────────────
+# Development override — hot reload, no image rebuilds.
+#
+# Runs the two app services in live-reload mode with the source bind-mounted,
+# so edits show up immediately:
+#   • web      → Vite dev server with HMR (browser updates on every .jsx save)
+#   • backend  → uvicorn --reload (restarts on every .py save)
+#
+# The database and the backend-data volume are unchanged, so your catalog and
+# audits persist exactly as in production.
+#
+# Use it together with the base compose file:
+#     docker compose -f docker-compose.yml -f docker-compose.dev.yml up
+#
+# The app is served on the same URL as prod (http://localhost:5175). When you
+# are happy with a change, commit it and rebuild/publish the prod images the
+# normal way (docker-compose.build.yml + buildx push).
+# ──────────────────────────────────────────────────────────────────────────
+name: adsp-audit
+
+services:
+  backend:
+    # Reuse the published image (Python env + installed deps); the application
+    # code comes from the bind mount below, and uvicorn --reload watches it.
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8002",
+              "--reload", "--reload-dir", "/app/app"]
+    environment:
+      DEBUG: "true"
+    volumes:
+      # Live code. The backend-data named volume (from the base file) is mounted
+      # at the deeper path /app/app/data, so it still shadows the catalog files —
+      # catalog edits persist in the volume exactly as in production.
+      - ./backend/app:/app/app
+
+  web:
+    # Replace the nginx image with a Node container running the Vite dev server.
+    image: node:22-alpine
+    working_dir: /app
+    # npm install is idempotent against the persisted node_modules volume, so it
+    # only does real work on first boot or when package-lock.json changes.
+    command: sh -c "npm install && npm run dev -- --host 0.0.0.0 --port 80"
+    environment:
+      # Vite proxies /api to the backend service over the compose network.
+      VITE_API_TARGET: "http://backend:8002"
+    volumes:
+      - ./frontend:/app
+      # Keep node_modules inside the container (not shadowed by the host mount).
+      - web-node-modules:/app/node_modules
+
+volumes:
+  web-node-modules:

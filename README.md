@@ -192,6 +192,23 @@ cp .env.example .env
 docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 ```
 
+### Developing (hot reload)
+
+To work on the code without rebuilding images, add the dev override. It runs the
+web tier as a **Vite dev server (HMR)** and the backend with **uvicorn --reload**,
+with the source bind-mounted — so `.jsx` and `.py` edits take effect immediately
+on the same URL:
+
+```bash
+cd bigip_audit_v2/app
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up
+```
+
+The database and the `backend-data` volume are shared with the prod setup, so your
+catalog and audits persist. To go back to production mode, run the base file alone:
+`docker compose up -d`. When a change is ready, rebuild/publish the images the
+normal way (Option B, or buildx push).
+
 ### First login
 
 Open **http://localhost:5175** and sign in with `FIRST_ADMIN_USERNAME` /

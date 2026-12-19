@@ -11,6 +11,9 @@ export default defineConfig({
   plugins: [react()],
   server: {
     host: true,
+    // Allow access via any hostname/IP (e.g. when the dev server runs in a
+    // container reached through a mapped port). Dev-only; ignored by `vite build`.
+    allowedHosts: true,
     proxy: {
       '/api': { target: apiTarget, changeOrigin: true },
     },
