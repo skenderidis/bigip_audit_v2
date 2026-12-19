@@ -11,7 +11,7 @@ DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 LIVE = DATA_DIR / "violation_list.json"
 DEFAULTS = DATA_DIR / "violation_list_default.json"
 
-_FIELDS = ("severity", "section", "score", "txt")
+_FIELDS = ("severity", "section", "score", "txt", "risk", "remediation")
 
 
 def load_catalog() -> dict:
@@ -32,7 +32,7 @@ def restore_defaults() -> dict:
 def update_entry(name: str, patch: dict) -> dict:
     """Partial update; creates the entry if it doesn't exist."""
     catalog = load_catalog()
-    entry = catalog.get(name) or {"name": name, "severity": "info", "section": "", "score": 0, "txt": ""}
+    entry = catalog.get(name) or {"name": name, "severity": "info", "section": "", "score": 0, "txt": "", "risk": "", "remediation": ""}
     for k in _FIELDS:
         if k in patch and patch[k] is not None:
             entry[k] = patch[k]

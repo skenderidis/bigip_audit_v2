@@ -20,7 +20,9 @@ class ViolationPatch(BaseModel):
     severity: str | None = None
     section: str | None = None
     score: float | None = None
-    txt: str | None = None
+    txt: str | None = None          # Condition — what was detected
+    risk: str | None = None         # Security risk of the finding
+    remediation: str | None = None  # How to fix it
 
 
 class ReportSettings(BaseModel):

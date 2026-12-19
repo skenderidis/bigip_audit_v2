@@ -77,7 +77,10 @@ export default function Settings() {
       .filter(name => {
         if (section !== 'all' && (val(name, 'section') || '') !== section) return false
         if (!q) return true
-        return name.toLowerCase().includes(q) || String(val(name, 'txt') || '').toLowerCase().includes(q)
+        return name.toLowerCase().includes(q)
+          || String(val(name, 'txt') || '').toLowerCase().includes(q)
+          || String(val(name, 'risk') || '').toLowerCase().includes(q)
+          || String(val(name, 'remediation') || '').toLowerCase().includes(q)
       })
       .sort((a, b) => {
         const sa = (val(a, 'section') || '').toLowerCase(), sb = (val(b, 'section') || '').toLowerCase()
@@ -93,7 +96,7 @@ export default function Settings() {
         <div>
           <h1 className="text-xl font-semibold text-gray-900">Violation Catalog</h1>
           <p className="text-sm text-gray-500 mt-0.5">
-            Per-check severity, score, section and recommendation text used by the analyzer.
+            Per-check severity, score, section, and the condition, security risk and remediation text used by the analyzer.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -113,7 +116,7 @@ export default function Settings() {
       {/* filter card */}
       <div className="rounded-lg border border-gray-200 bg-white p-3 mb-4 flex flex-wrap items-center gap-3">
         <input value={search} onChange={e => setSearch(e.target.value)}
-          placeholder="Search name or recommendation…"
+          placeholder="Search name, condition, risk or remediation…"
           className="text-sm border border-gray-200 rounded px-3 py-1.5 w-72" />
         <select value={section} onChange={e => setSection(e.target.value)}
           className="text-sm border border-gray-200 rounded px-2 py-1.5 bg-white">
@@ -137,7 +140,7 @@ export default function Settings() {
                 <th className="px-3 py-2 font-medium w-44">Section</th>
                 <th className="px-3 py-2 font-medium w-36">Severity</th>
                 <th className="px-3 py-2 font-medium w-20 text-right">Score</th>
-                <th className="px-3 py-2 font-medium">Recommendation</th>
+                <th className="px-3 py-2 font-medium">Condition · Security risk · Remediation</th>
                 <th className="px-3 py-2 font-medium w-20"></th>
               </tr>
             </thead>
@@ -164,8 +167,20 @@ export default function Settings() {
                         className="w-16 text-xs border border-gray-200 rounded px-2 py-1 text-right" />
                     </td>
                     <td className="px-3 py-2">
-                      <textarea rows={2} value={val(name, 'txt') || ''} onChange={e => setField(name, 'txt', e.target.value)}
-                        className="w-full text-xs border border-gray-200 rounded px-2 py-1 resize-y" />
+                      <div className="space-y-2">
+                        {[
+                          ['txt', 'Condition', 'What was detected'],
+                          ['risk', 'Security risk', 'Why it matters / the exposure'],
+                          ['remediation', 'Remediation', 'How to fix it on BIG-IP'],
+                        ].map(([field, label, hint]) => (
+                          <div key={field}>
+                            <label className="block text-[10px] uppercase tracking-wide text-gray-400 mb-0.5">{label}</label>
+                            <textarea rows={2} value={val(name, field) || ''} placeholder={hint}
+                              onChange={e => setField(name, field, e.target.value)}
+                              className="w-full text-xs border border-gray-200 rounded px-2 py-1 resize-y" />
+                          </div>
+                        ))}
+                      </div>
                     </td>
                     <td className="px-3 py-2">
                       <button onClick={() => save(name)} disabled={!isDirty}
