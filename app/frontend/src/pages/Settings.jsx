@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from 'react'
+import { useState, useEffect, useMemo, useRef, Fragment } from 'react'
 import {
   listViolations, saveViolation, restoreViolations,
 } from '../api/violations'
@@ -136,60 +136,77 @@ export default function Settings() {
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left text-xs text-gray-500 bg-gray-50 border-b border-gray-200">
-                <th className="px-3 py-2 font-medium w-56">Name</th>
-                <th className="px-3 py-2 font-medium w-44">Section</th>
-                <th className="px-3 py-2 font-medium w-36">Severity</th>
-                <th className="px-3 py-2 font-medium w-20 text-right">Score</th>
-                <th className="px-3 py-2 font-medium">Condition · Security risk · Remediation</th>
-                <th className="px-3 py-2 font-medium w-20"></th>
+                <th className="px-3 py-2 font-medium w-1/5">Name</th>
+                <th className="px-3 py-2 font-medium w-4/5"></th>
               </tr>
             </thead>
             <tbody>
               {rows.map(name => {
                 const sev = val(name, 'severity')
                 const isDirty = dirty.has(name)
+                const inputCls = 'text-xs border border-gray-200 rounded px-2 py-1'
+                const fieldRows = [
+                  { key: 'section', label: 'Section', control: (
+                    <input value={val(name, 'section') || ''} onChange={e => setField(name, 'section', e.target.value)}
+                      className={`${inputCls} w-72`} />
+                  ) },
+                  { key: 'severity', label: 'Severity', control: (
+                    <select value={sev} onChange={e => setField(name, 'severity', e.target.value)}
+                      className={`${inputCls} w-40 bg-white`}>
+                      {SEVERITIES.map(s => <option key={s} value={s}>{s}</option>)}
+                    </select>
+                  ) },
+                  { key: 'score', label: 'Score', control: (
+                    <input type="number" step="0.1" value={val(name, 'score')}
+                      onChange={e => setField(name, 'score', e.target.value)}
+                      className={`${inputCls} w-24 text-right`} />
+                  ) },
+                  { key: 'txt', label: 'Condition', control: (
+                    <textarea rows={2} value={val(name, 'txt') || ''} placeholder="What was detected"
+                      onChange={e => setField(name, 'txt', e.target.value)}
+                      className={`${inputCls} flex-1 resize-y`} />
+                  ) },
+                  { key: 'risk', label: 'Security risk', control: (
+                    <textarea rows={2} value={val(name, 'risk') || ''} placeholder="Why it matters / the exposure"
+                      onChange={e => setField(name, 'risk', e.target.value)}
+                      className={`${inputCls} flex-1 resize-y`} />
+                  ) },
+                  { key: 'remediation', label: 'Remediation', control: (
+                    <textarea rows={2} value={val(name, 'remediation') || ''} placeholder="How to fix it on BIG-IP"
+                      onChange={e => setField(name, 'remediation', e.target.value)}
+                      className={`${inputCls} flex-1 resize-y`} />
+                  ) },
+                ]
                 return (
-                  <tr key={name} className="border-b border-gray-50 last:border-0 align-top">
-                    <td className="px-3 py-2"><span className="font-mono text-xs text-gray-700">{name}</span></td>
-                    <td className="px-3 py-2">
-                      <input value={val(name, 'section') || ''} onChange={e => setField(name, 'section', e.target.value)}
-                        className="w-full text-xs border border-gray-200 rounded px-2 py-1" />
-                    </td>
-                    <td className="px-3 py-2">
-                      <select value={sev} onChange={e => setField(name, 'severity', e.target.value)}
-                        className="w-full text-xs border border-gray-200 rounded px-2 py-1 bg-white">
-                        {SEVERITIES.map(s => <option key={s} value={s}>{s}</option>)}
-                      </select>
-                    </td>
-                    <td className="px-3 py-2">
-                      <input type="number" step="0.1" value={val(name, 'score')}
-                        onChange={e => setField(name, 'score', e.target.value)}
-                        className="w-16 text-xs border border-gray-200 rounded px-2 py-1 text-right" />
-                    </td>
-                    <td className="px-3 py-2">
-                      <div className="space-y-2">
-                        {[
-                          ['txt', 'Condition', 'What was detected'],
-                          ['risk', 'Security risk', 'Why it matters / the exposure'],
-                          ['remediation', 'Remediation', 'How to fix it on BIG-IP'],
-                        ].map(([field, label, hint]) => (
-                          <div key={field}>
-                            <label className="block text-[10px] uppercase tracking-wide text-gray-400 mb-0.5">{label}</label>
-                            <textarea rows={2} value={val(name, field) || ''} placeholder={hint}
-                              onChange={e => setField(name, field, e.target.value)}
-                              className="w-full text-xs border border-gray-200 rounded px-2 py-1 resize-y" />
+                  <Fragment key={name}>
+                    {/* left column: Name spans the whole entry; right column: one field per row */}
+                    {fieldRows.map((f, i) => (
+                      <tr key={f.key} className="align-top">
+                        {i === 0 && (
+                          <td rowSpan={fieldRows.length + 1}
+                            className="w-1/5 px-3 pt-3 align-top border-t border-r border-gray-200">
+                            <span className="font-mono text-xs text-gray-700">{name}</span>
+                          </td>
+                        )}
+                        <td className={`px-3 py-1 ${i === 0 ? 'border-t border-gray-200' : ''}`}>
+                          <div className="flex items-start gap-3">
+                            <label className="w-28 shrink-0 pt-1.5 text-[10px] uppercase tracking-wide text-gray-400">{f.label}</label>
+                            {f.control}
                           </div>
-                        ))}
-                      </div>
-                    </td>
-                    <td className="px-3 py-2">
-                      <button onClick={() => save(name)} disabled={!isDirty}
-                        className={`text-xs px-3 py-1.5 rounded-md font-medium ${
-                          isDirty ? 'bg-gray-900 text-white hover:bg-gray-700' : 'bg-gray-100 text-gray-400 cursor-not-allowed'}`}>
-                        Save
-                      </button>
-                    </td>
-                  </tr>
+                        </td>
+                      </tr>
+                    ))}
+                    {/* save — bottom right of the field column */}
+                    <tr>
+                      <td className="px-3 pt-1 pb-3 text-right">
+                        <button onClick={() => save(name)} disabled={!isDirty}
+                          className={`text-xs px-3 py-1.5 rounded-md font-medium ${
+                            isDirty ? 'bg-gray-900 text-white hover:bg-gray-700' : 'bg-gray-100 text-gray-400 cursor-not-allowed'}`}>
+                          Save
+                        </button>
+                      </td>
+                    </tr>
+                  </Fragment>
                 )
               })}
             </tbody>
