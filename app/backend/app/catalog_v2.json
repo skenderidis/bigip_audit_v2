@@ -187,14 +187,14 @@
     "remediation": "Add the IP addresses to block under Security > Policy > IP Addresses and set Policy Action to 'Always block', or disable the violation if IP blacklisting is not intended."
   },
   "file_type_wildcard": {
-    "label": "File type wildcard / explicit types",
+    "label": "File type enforcement",
     "violation": "VIOL_FILETYPE",
     "violation_name": "Illegal file type",
     "section": "File Types",
     "severity": "error",
     "score": 3.0,
-    "txt": "A wildcard (*) file type is configured, which allows any file extension; or no explicit file types are defined, so extensions are not controlled.",
-    "risk": "A wildcard file type lets requests with any extension through, defeating file-type enforcement. With no explicit file types defined, the policy cannot distinguish legitimate extensions from attacker-chosen ones (e.g. uploading or requesting executable/script extensions).",
-    "remediation": "Remove the wildcard (*) file type and define the specific extensions the application serves under Security > Policy > File Types, keeping the Illegal File Type (VIOL_FILETYPE) violation enforced."
+    "txt": "The strongest posture is an allow-list of the specific extensions the application serves. A wildcard (*) file type weakens this: with a disallowed list it becomes a block-list (only named extensions are blocked), and with nothing else it accepts every extension.",
+    "risk": "A wildcard file type accepts any extension, so an allow-list is not enforced. A block-list-only approach blocks a few known-bad extensions but still lets an attacker request or upload any extension that was not explicitly listed (e.g. script or executable types).",
+    "remediation": "Define the specific extensions the application serves as an allow-list under Security > Policy > File Types and remove the wildcard (*), keeping the Illegal File Type (VIOL_FILETYPE) violation enforced."
   }
 }

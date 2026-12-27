@@ -266,29 +266,47 @@ def _check_cookie_samesite(pol, meta):
 
 
 def _check_file_type_wildcard(pol, meta):
-    """Merged: file_type_star (wildcard present) + file_type_non_wildcard (no explicit types)."""
+    """Merged: file_type_star (wildcard present) + file_type_non_wildcard (no allow-list).
+
+    Three postures:
+      * allow-list (no wildcard, explicit allowed types)  -> pass
+      * block-list only (wildcard + disallowed types)       -> warning
+      * wide open (wildcard, nothing blocked / nothing set) -> error
+    """
     cid = "file_type_wildcard"
     if not engine.enforced(pol, "VIOL_FILETYPE"):
         return engine.result(meta, cid, "na",
                              "Skipped — the Illegal File Type (VIOL_FILETYPE) violation is not enforced.")
     ft = pol.get("filetypes") or []
-    star = [f for f in ft if f.get("name") == "*"]
-    explicit = [f for f in ft if (f.get("name") or "") != "*"]
-    if star:
-        if explicit:
+    wildcard = any(f.get("name") == "*" for f in ft)
+    disallowed = [f for f in ft if (f.get("type") or "").lower() == "disallowed" or f.get("allowed") is False]
+    allowed = [f for f in ft if f.get("name") != "*" and f not in disallowed]
+    nd = len(disallowed)
+
+    if wildcard:
+        if nd:
             return engine.result(meta, cid, "fail",
-                                 f"A wildcard (*) file type is configured, allowing any extension "
-                                 f"({len(explicit)} explicit file type(s) also defined).")
+                                 f"No file-type allow-list is in place: a wildcard (*) accepts every "
+                                 f"extension, so the policy blocks only the {nd} explicitly disallowed "
+                                 f"file type(s). Any other extension is still accepted.",
+                                 severity="warning", score=2)
         return engine.result(meta, cid, "fail",
-                             "A wildcard (*) file type is configured and no explicit file types are "
-                             "defined, so any extension is allowed.")
-    if not explicit:
+                             "A wildcard (*) file type accepts every extension and no file types are "
+                             "restricted, so file-type enforcement is effectively off.")
+    if allowed:
+        extra = f" ({nd} extension(s) explicitly disallowed)" if nd else ""
+        return engine.result(meta, cid, "pass",
+                             f"{len(allowed)} file type(s) are explicitly allowed with no wildcard, so "
+                             f"only known extensions are accepted{extra}.")
+    if nd:
         return engine.result(meta, cid, "fail",
-                             "The Illegal File Type violation is enforced, but no file types are defined.",
-                             severity="warning", score=1)
-    return engine.result(meta, cid, "pass",
-                         f"{len(explicit)} explicit file type(s) are defined with no wildcard, so "
-                         "extensions are explicitly controlled.")
+                             f"No file-type allow-list and no wildcard are defined — only {nd} disallowed "
+                             "file type(s) are listed, an unusual configuration that leaves extension "
+                             "handling ambiguous.",
+                             severity="warning", score=2)
+    return engine.result(meta, cid, "fail",
+                         "The Illegal File Type violation is enforced, but no file types are defined.",
+                         severity="warning", score=1)
 
 
 def _check_blacklisted_ip(pol, meta):

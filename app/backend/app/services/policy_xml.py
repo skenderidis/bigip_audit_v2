@@ -299,10 +299,11 @@ def _filetypes(root):
     if p is None:
         return []
     out = []
+    # Direct <file_type> children are the allowed / wildcard entries.
     for e in p.findall("file_type"):
         out.append({
             "name": e.get("name"),
-            "type": e.get("type"),
+            "type": e.get("type") or "explicit",
             "allowed": True,
             "performStaging": _b(_txt(e, "in_staging", "false")),
             "wildcardOrder": _i(_txt(e, "wildcard_order")),
@@ -311,6 +312,11 @@ def _filetypes(root):
             "postDataLength": _i(_txt(e, "post_data_length")),
             "queryStringLength": _i(_txt(e, "query_string_length")),
         })
+    # <disallowed_file_types><file_type name="..."/> are the blocked extensions.
+    dft = p.find("disallowed_file_types")
+    if dft is not None:
+        for e in dft.findall("file_type"):
+            out.append({"name": e.get("name"), "type": "disallowed", "allowed": False})
     return out
 
 
