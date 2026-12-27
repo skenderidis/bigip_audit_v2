@@ -273,15 +273,30 @@ def _brute_force(root):
 
 
 def _login_pages(root):
-    lp = root.find("login_pages")
-    if lp is None:
-        return []
+    """Login pages live under <flow_access>/<login_url>, where the URL/method/
+    protocol are attributes on <login_url> and the credential params are its
+    children. Falls back to a <login_pages>/<login_page> container if present."""
     out = []
-    for e in lp.findall("login_page"):
-        out.append({
-            "name": e.get("name") or _txt(e, "name") or _txt(e, "url"),
-            "url": _txt(e, "url") or _txt(e, "target_pattern"),
-        })
+    for fa in root.iter("flow_access"):
+        for lu in fa.findall("login_url"):
+            out.append({
+                "name": lu.get("url") or _txt(lu, "url"),
+                "url": lu.get("url"),
+                "method": lu.get("method"),
+                "protocol": lu.get("protocol"),
+                "authType": _txt(lu, "auth_type") or None,
+                "usernameParameter": _txt(lu, "username_parameter") or None,
+                "passwordParameter": _txt(lu, "password_parameter") or None,
+            })
+    if out:
+        return out
+    lp = root.find("login_pages")
+    if lp is not None:
+        for e in lp.findall("login_page"):
+            out.append({
+                "name": e.get("name") or _txt(e, "name") or _txt(e, "url"),
+                "url": _txt(e, "url") or _txt(e, "target_pattern"),
+            })
     return out
 
 
