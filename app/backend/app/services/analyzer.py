@@ -743,16 +743,7 @@ def check_parameters(pol: dict, cat: dict) -> list[dict]:
 def check_headers(pol: dict, cat: dict) -> list[dict]:
     out: list[dict] = []
     hs = pol["headerSettings"]
-    max_hlen = hs.get("maximumHttpHeaderLength")
-    if _violation_enforced(pol, "VIOL_HEADER_LENGTH"):
-        if max_hlen in (None, 0, "any"):
-            _push(out, _emit(cat, "maximumHttpHeaderLength"))
-        else:
-            _push(out, _ok(cat, "maximumHttpHeaderLength",
-                           f"A maximum HTTP header length is set ({max_hlen})."))
-    else:
-        _push(out, _na(cat, "maximumHttpHeaderLength",
-                       "the HTTP Header Length (VIOL_HEADER_LENGTH) violation is not enforced"))
+    # maximumHttpHeaderLength — migrated to analyzer_v2 (new catalog).
 
     # Mandatory-header violation enforced but no header is marked mandatory —
     # there is nothing for ASM to require.
@@ -1053,7 +1044,7 @@ ALL_CHECKS = [
     check_response_codes,
     check_sensitive_parameters,
     check_trusted_ips,
-    check_ipi,
+    # check_ipi — migrated to analyzer_v2 (consolidated, alarm-aware IP Intelligence check).
     check_file_types,
     check_redirection_domains,
     # check_geolocation — migrated to analyzer_v2 (new catalog). Kept defined above.

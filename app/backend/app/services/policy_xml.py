@@ -202,7 +202,17 @@ def _ip_intelligence(root):
     ip = root.find("ip_reputation")
     if ip is None:
         return {}
-    return {"enabled": _b(_txt(ip, "enabled", "false"))}
+    out = {"enabled": _b(_txt(ip, "enabled", "false"))}
+    cats = []
+    for c in ip.findall("category"):
+        cats.append({
+            "name": c.get("name") or _txt(c, "name"),
+            "alarm": _b(_txt(c, "alarm", "false")),
+            "block": _b(_txt(c, "block", "false")),
+        })
+    if cats:
+        out["ipIntelligenceCategories"] = cats
+    return out
 
 
 def _redirection(root):

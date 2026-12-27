@@ -109,6 +109,49 @@ def _check_cookie_header_length(pol, meta):
     return engine.result(meta, cid, "pass", f"A maximum cookie header length is set ({cklen}).")
 
 
+def _check_http_header_length(pol, meta):
+    cid = "maximumHttpHeaderLength"
+    if not engine.enforced(pol, "VIOL_HEADER_LENGTH"):
+        return engine.result(meta, cid, "na",
+                             "Skipped — the Illegal Header Length (VIOL_HEADER_LENGTH) violation is not enforced.")
+    hlen = (pol.get("headerSettings") or {}).get("maximumHttpHeaderLength")
+    if hlen in (None, 0, "0", "any"):
+        return engine.result(meta, cid, "fail", meta.get("txt", ""))
+    return engine.result(meta, cid, "pass", f"A maximum HTTP header length is set ({hlen}).")
+
+
+def _check_ipi(pol, meta):
+    """Consolidated, alarm-aware IP Intelligence posture check."""
+    cid = "ipi_enabled"
+    if not engine.enforced(pol, "VIOL_MALICIOUS_IP"):
+        return engine.result(meta, cid, "na",
+                             "Skipped — the Malicious IP (VIOL_MALICIOUS_IP) violation is not enforced.")
+    ipi = pol.get("ipi") or {}
+    if ipi.get("enabled") is not True:
+        return engine.result(meta, cid, "fail",
+                             "IP Intelligence is disabled, so no requests are checked against IP reputation.")
+    cats = ipi.get("ipIntelligenceCategories") or ipi.get("categories") or []
+    if not cats:
+        return engine.result(meta, cid, "fail",
+                             "IP Intelligence is enabled but no reputation categories are configured, so nothing is enforced.")
+    total = len(cats)
+    blocking = [c for c in cats if c.get("block") is True]
+    alarm_only = [c for c in cats if c.get("block") is not True and c.get("alarm") is True]
+    off = [c for c in cats if c.get("block") is not True and c.get("alarm") is not True]
+    if not blocking:
+        return engine.result(meta, cid, "fail",
+                             f"IP Intelligence is enabled but no category is blocking "
+                             f"({len(alarm_only)} alarm-only, {len(off)} off of {total}).")
+    if alarm_only or off:
+        # Partial coverage — milder than fully off/not-blocking.
+        return engine.result(meta, cid, "fail",
+                             f"{len(blocking)}/{total} reputation categories blocking "
+                             f"({len(alarm_only)} alarm-only, {len(off)} off).",
+                             severity="warning", score=2)
+    return engine.result(meta, cid, "pass",
+                         f"IP Intelligence is enabled with all {total} reputation categories blocking.")
+
+
 def _check_geo_count(pol, meta):
     cid = "geo_count"
     if not engine.enforced(pol, "VIOL_GEOLOCATION"):
@@ -133,5 +176,7 @@ CHECKS = {
     "failed_to_convert_character": _check_failed_to_convert_character,
     "csrf_authentication_expired": _check_csrf_authentication_expired,
     "maximumCookieHeaderLength": _check_cookie_header_length,
+    "maximumHttpHeaderLength": _check_http_header_length,
+    "ipi_enabled": _check_ipi,
     "geo_count": _check_geo_count,
 }

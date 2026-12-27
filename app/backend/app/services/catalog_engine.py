@@ -65,11 +65,17 @@ def blocking(pol: dict, name: str) -> bool:
     return _violation_blocking(pol, name)
 
 
-def result(meta: dict, cid: str, state: str, message: str) -> dict:
-    """Build a control-shaped result. `state` is 'fail' | 'pass' | 'na'."""
-    sev = meta.get("severity", "info")
+def result(meta: dict, cid: str, state: str, message: str,
+           severity: str = None, score=None) -> dict:
+    """Build a control-shaped result. `state` is 'fail' | 'pass' | 'na'.
+
+    severity/score override the catalog defaults for a failing result — used by
+    graduated checks (e.g. a single control whose severity depends on how bad
+    the finding is). When omitted, the catalog entry's values are used."""
+    sev = severity or meta.get("severity", "info")
     if state == "fail":
-        status, score = _SEV_STATUS.get(sev, "info"), meta.get("score", 0)
+        status = _SEV_STATUS.get(sev, "info")
+        score = meta.get("score", 0) if score is None else score
     elif state == "pass":
         status, score = "pass", 0
     else:

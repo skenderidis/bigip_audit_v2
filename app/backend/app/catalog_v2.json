@@ -86,5 +86,27 @@
     "txt": "The maximum cookie header length is set to 'any', so the Illegal Cookie Length violation can never trigger.",
     "risk": "Unbounded cookie length allows oversized cookie headers that can be used for buffer-exhaustion, evasion or denial-of-service against the application or back-end.",
     "remediation": "Set a reasonable maximum cookie header length under Security > Cookies length settings so the Illegal Cookie Length violation is enforced."
+  },
+  "ipi_enabled": {
+    "label": "IP Intelligence",
+    "violation": "VIOL_MALICIOUS_IP",
+    "violation_name": "Access from malicious IP address",
+    "section": "IP Intelligence",
+    "severity": "error",
+    "score": 5.0,
+    "txt": "IP Intelligence is disabled or not blocking known malicious-IP categories, so requests from bad-reputation sources are not stopped.",
+    "risk": "IP reputation blocks traffic from known-malicious sources (botnets, scanners, anonymizers, windows exploits, etc.) before it reaches the application. If IP Intelligence is off, has no categories, or its categories only alarm, attacks from these sources are not blocked.",
+    "remediation": "Enable IP Intelligence and set the relevant reputation categories to Block under Security > IP Address Intelligence, and keep the Malicious IP (VIOL_MALICIOUS_IP) violation enforced."
+  },
+  "maximumHttpHeaderLength": {
+    "label": "Maximum HTTP header length",
+    "violation": "VIOL_HEADER_LENGTH",
+    "violation_name": "Illegal header length",
+    "section": "Headers",
+    "severity": "warning",
+    "score": 1.0,
+    "txt": "The maximum HTTP header length is set to 'any', so the Illegal Header Length violation can never trigger.",
+    "risk": "Unbounded header length allows oversized headers used for buffer-exhaustion, evasion and denial-of-service against the WAF or back-end servers.",
+    "remediation": "Set a reasonable maximum HTTP header length under Security > Headers length settings so the Illegal Header Length violation is enforced."
   }
 }
