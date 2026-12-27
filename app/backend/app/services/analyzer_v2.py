@@ -47,9 +47,22 @@ def _check_csrf_default_config(pol, meta):
                          f"(beyond the default '*' wildcard entry).")
 
 
+def _viol_entry(pol, name):
+    for v in pol.get("blockingSettings") or []:
+        if isinstance(v, dict) and v.get("name") == name:
+            return v
+    return None
+
+
 def _check_asm_cookie_hijacking(pol, meta):
     cid = "asm_cookie_hijacking"
-    if engine.blocking(pol, "VIOL_ASM_COOKIE_MODIFIED"):
+    v = _viol_entry(pol, "VIOL_ASM_COOKIE_MODIFIED")
+    # Fully disabled (learn, alarm and block all off) → skipped / not applicable.
+    if v is None or not (v.get("learn") or v.get("alarm") or v.get("block")):
+        return engine.result(meta, cid, "na",
+                             "Skipped — the Modified ASM Cookie (VIOL_ASM_COOKIE_MODIFIED) violation is "
+                             "disabled (learn, alarm and block all off).")
+    if v.get("block") is True:
         return engine.result(meta, cid, "pass",
                              "The Modified ASM Cookie (VIOL_ASM_COOKIE_MODIFIED) violation is set to Block.")
     return engine.result(meta, cid, "fail", meta.get("txt", ""))
