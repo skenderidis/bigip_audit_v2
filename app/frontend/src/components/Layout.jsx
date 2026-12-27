@@ -55,6 +55,9 @@ const isWidePage = (path) =>
   WIDE_PAGES.has(path) ||
   /^\/policies\/[^/]+(\/.*)?$/.test(path) ||
   /^\/ltm\/[^/]+$/.test(path)
+// Full-bleed: use the entire content area with no max-width cap.
+const FULL_WIDTH_PAGES = new Set(['/catalog'])
+const isFullWidth = (path) => FULL_WIDTH_PAGES.has(path)
 
 function UserMenu({ user, initials, onLogout, onChangePassword }) {
   const [open, setOpen] = useState(false)
@@ -181,7 +184,7 @@ export default function Layout({ children }) {
             <div className="w-52 flex-shrink-0 bg-white border-r border-gray-200 overflow-y-auto">{subTabContent}</div>
           )}
           <div className="flex-1 overflow-y-auto">
-            <div className={`${isWidePage(location.pathname) ? 'max-w-[1600px]' : 'max-w-6xl'} px-6 py-6`}>
+            <div className={`${isFullWidth(location.pathname) ? 'w-full' : isWidePage(location.pathname) ? 'max-w-[1600px]' : 'max-w-6xl'} px-6 py-6`}>
               {children}
             </div>
           </div>
