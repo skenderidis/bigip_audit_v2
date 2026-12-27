@@ -241,6 +241,61 @@
     "risk": "Without Brute Force protection (or with it enabled but no login pages to watch), attackers can make unlimited automated login attempts, enabling password-guessing and credential-stuffing against user accounts.",
     "remediation": "Enable Brute Force protection and define the application's login page(s) under Security > Policy > Brute Force Attack Preventions / Login Pages, so repeated login attempts are detected and mitigated."
   },
+  "signature_sets": {
+    "label": "Attack-signature sets",
+    "violation": "VIOL_ATTACK_SIGNATURE",
+    "violation_name": "Attack signature detected",
+    "section": "Attack Signatures",
+    "severity": "warning",
+    "score": 5.0,
+    "txt": "The attack-signature sets assigned to the policy should alarm and block on matches. A set that only learns or alarms lets traffic matching those known-exploit signatures through.",
+    "risk": "If an assigned signature set is not set to block, requests matching its known-exploit signatures are detected but still served, defeating the purpose of signature enforcement.",
+    "remediation": "Set the assigned attack-signature sets to Alarm and Block under Security > Policy > Attack Signatures (Signature Sets)."
+  },
+  "signature_staging": {
+    "label": "Signature staging",
+    "violation": null,
+    "violation_name": "",
+    "section": "Attack Signatures",
+    "severity": "warning",
+    "score": 2.0,
+    "txt": "Signature staging applies new and updated attack signatures in staging first, so a bad update is observed before it can block traffic. Best practice is to keep signature staging enabled and to retain updated rules in staging.",
+    "risk": "With signature staging disabled, a signature update can immediately block legitimate traffic with no grace period to catch false positives.",
+    "remediation": "Enable 'Enable Signature Staging' and 'Place updated signatures in staging' under Security > Policy Building > Learning and Blocking > Attack Signatures."
+  },
+  "signatures_disabled": {
+    "label": "Disabled attack signatures",
+    "violation": "VIOL_ATTACK_SIGNATURE",
+    "violation_name": "Attack signature detected",
+    "section": "Attack Signatures",
+    "severity": "warning",
+    "score": 5.0,
+    "txt": "Attack signatures that are disabled on the policy do not detect their corresponding exploits. A large number of disabled signatures significantly weakens coverage.",
+    "risk": "Each disabled signature is a known attack pattern the policy will no longer catch. Disabling many signatures leaves broad gaps in protection.",
+    "remediation": "Review disabled attack signatures under Security > Policy > Attack Signatures and re-enable any that are not confirmed false positives."
+  },
+  "signatures_in_staging": {
+    "label": "Attack signatures in staging",
+    "violation": "VIOL_ATTACK_SIGNATURE",
+    "violation_name": "Attack signature detected",
+    "section": "Attack Signatures",
+    "severity": "warning",
+    "score": 9.0,
+    "txt": "Attack signatures in staging are matched and logged but do not block. They should be moved out of staging once reviewed so they enforce.",
+    "risk": "While a signature is in staging, requests matching it are not blocked, so the exploit it covers passes through. Many signatures left in staging leaves wide gaps.",
+    "remediation": "Review staged attack signatures under Security > Policy > Attack Signatures and take them out of staging so they enforce."
+  },
+  "threat_campaign": {
+    "label": "Threat Campaigns",
+    "violation": "VIOL_THREAT_CAMPAIGN",
+    "violation_name": "Threat Campaign detected",
+    "section": "Threat Campaigns",
+    "severity": "warning",
+    "score": 2.0,
+    "txt": "Threat Campaigns are F5's curated, low-false-positive signatures for active, in-the-wild attack campaigns. They should be enabled and enforced for high-confidence blocking.",
+    "risk": "Without Threat Campaigns enabled (or with all campaigns left in staging), the policy misses F5's high-confidence protection against current, known attack campaigns.",
+    "remediation": "Enable Threat Campaigns under Security > Policy > Threat Campaigns, keep the campaigns out of staging once reviewed, and keep the Threat Campaign detected (VIOL_THREAT_CAMPAIGN) violation enforced."
+  },
   "modified_domain_cookie": {
     "label": "Modified domain cookie(s)",
     "violation": "VIOL_MODIFIED_DOMAIN_COOKIE",

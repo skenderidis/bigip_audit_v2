@@ -465,12 +465,20 @@ def _headers(root):
 
 def _threat_campaign_settings(root):
     t = root.find("threat_campaign_attributes")
-    if t is None:
-        return {}
-    return {
-        "threatCampaignStaging": _b(_txt(t, "enable_staging", "false")),
-        "threatCampaignEnforcementReadinessPeriod": _i(_txt(t, "staging_period_in_days")),
+    out = {
+        "threatCampaignStaging": _b(_txt(t, "enable_staging", "false")) if t is not None else False,
+        "threatCampaignEnforcementReadinessPeriod": _i(_txt(t, "staging_period_in_days")) if t is not None else None,
     }
+    tcs = list(root.iter("threat_campaign"))
+    if tcs:
+        enabled = [tc for tc in tcs if _b(tc.findtext("enabled") or "false")]
+        active = [tc for tc in enabled if not _b(tc.findtext("in_staging") or "false")]
+        out["total"] = len(tcs)
+        out["enabledCount"] = len(enabled)
+        out["activeCount"] = len(active)
+        out["stagingCount"] = len(enabled) - len(active)
+        out["isEnabled"] = len(enabled) > 0
+    return out
 
 
 def _simple_list(root, parent, child, name_attr="name"):

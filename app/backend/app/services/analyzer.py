@@ -1001,8 +1001,8 @@ ALL_CHECKS = [
     check_blocking_settings,
     # check_evasions — migrated to analyzer_v2 (consolidated evasion-technique check).
     # check_compliance — migrated to analyzer_v2 (consolidated HTTP protocol compliance check).
-    check_signature_sets,
-    check_signature_overview,
+    # check_signature_sets — migrated to analyzer_v2 (signature_sets). Kept defined above.
+    # check_signature_overview — migrated to analyzer_v2 (signature_staging / signatures_disabled / signatures_in_staging). Kept defined above.
     check_urls,
     check_parameters,
     check_headers,
@@ -1017,7 +1017,7 @@ ALL_CHECKS = [
     # check_geolocation — migrated to analyzer_v2 (new catalog). Kept defined above.
     # check_host_names — migrated to analyzer_v2 (illegal_host_name). Kept defined above.
     check_server_technologies,
-    check_threat_campaign,
+    # check_threat_campaign — migrated to analyzer_v2 (threat_campaign). Kept defined above.
     # check_data_guard — migrated to analyzer_v2 (enabled + sensitive types + Enforce URL list).
     # check_csrf — migrated to analyzer_v2 (new catalog). Kept defined above.
 ]

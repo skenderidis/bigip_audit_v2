@@ -102,6 +102,135 @@ def _check_modified_domain_cookie(pol, meta):
     return _blocking_gate(pol, meta, cid, "VIOL_MODIFIED_DOMAIN_COOKIE", "Modified domain cookie(s)")
 
 
+def _check_signature_sets(pol, meta):
+    """Consolidated sig_set_block/alarm/learn: assigned signature sets should
+    alarm and block on matches."""
+    cid = "signature_sets"
+    sets = pol.get("signatureSets") or []
+    if not sets:
+        return engine.result(meta, cid, "na",
+                             "Skipped — no attack-signature sets are assigned to the policy.")
+    no_block = [s for s in sets if s.get("block") is False]
+    no_alarm = [s for s in sets if s.get("alarm") is False]
+    if no_block or no_alarm:
+        parts = []
+        if no_block:
+            parts.append(f"{len(no_block)} not set to block")
+        if no_alarm:
+            parts.append(f"{len(no_alarm)} not set to alarm")
+        return engine.result(meta, cid, "fail",
+                             f"Of {len(sets)} assigned signature set(s), {' and '.join(parts)}, so "
+                             "matched known-exploit signatures in those sets are not fully enforced.",
+                             severity="warning", score=5)
+    return engine.result(meta, cid, "pass",
+                         f"{len(sets)} attack-signature set(s) are assigned and set to alarm and block on "
+                         "matches.")
+
+
+def _check_signature_staging(pol, meta):
+    """Consolidated signatureStaging + placeSignaturesInStaging."""
+    cid = "signature_staging"
+    ss = pol.get("signatureSettings") or {}
+    staging = ss.get("signatureStaging")
+    if staging is False:
+        return engine.result(meta, cid, "fail",
+                             "Signature staging is disabled, so new and updated attack signatures take "
+                             "effect immediately. A bad signature update can then block legitimate traffic "
+                             "with no grace period. Enable signature staging.",
+                             severity="warning", score=2)
+    if staging is True and ss.get("placeSignaturesInStaging") is not True:
+        return engine.result(meta, cid, "fail",
+                             "Signature staging is enabled, but updated signatures are not retained in "
+                             "staging ('place updated rules in staging' is off), so signature updates "
+                             "enforce immediately. Enable it to stage updated rules too.",
+                             severity="info", score=0.5)
+    if staging is True:
+        return engine.result(meta, cid, "pass",
+                             "Signature staging is enabled and updated rules are retained in staging, so "
+                             "signature changes are observed before they enforce.")
+    return engine.result(meta, cid, "na",
+                         "Skipped — the signature staging setting is not present on the policy.")
+
+
+def _sig_bucket(n, total):
+    """Return (severity, score) for a disabled/staging signature count."""
+    if n == total:
+        return ("error", 100)
+    if n >= 30:
+        return ("error", 15)
+    if n >= 10:
+        return ("warning", 5)
+    return ("info", 0)
+
+
+def _check_signatures_disabled(pol, meta):
+    cid = "signatures_disabled"
+    sigs = pol.get("signatures") or []
+    if not sigs:
+        return engine.result(meta, cid, "na",
+                             "Skipped — per-signature data is not available on this policy.")
+    total = len(sigs)
+    disabled = sum(1 for s in sigs if s.get("enabled") is False)
+    if disabled == 0:
+        return engine.result(meta, cid, "pass", f"All {total} attack signatures are enabled.")
+    sev, score = _sig_bucket(disabled, total)
+    msg = (f"Every attack signature ({total}) is disabled on the policy."
+           if disabled == total else
+           f"{disabled} of {total} attack signatures are disabled on the policy.")
+    return engine.result(meta, cid, "fail", msg, severity=sev, score=score)
+
+
+def _check_signatures_in_staging(pol, meta):
+    cid = "signatures_in_staging"
+    sigs = pol.get("signatures") or []
+    if not sigs:
+        return engine.result(meta, cid, "na",
+                             "Skipped — per-signature data is not available on this policy.")
+    total = len(sigs)
+    staging = sum(1 for s in sigs if s.get("performStaging") is True)
+    if staging == 0:
+        return engine.result(meta, cid, "pass",
+                             f"No attack signatures are in staging; all {total} are enforced.")
+    sev, score = _sig_bucket(staging, total)
+    # staging buckets score a little higher than the disabled ones
+    score = {0: 0, 5: 9, 15: 19, 100: 100}.get(score, score)
+    msg = (f"Every attack signature ({total}) is in staging, so none are enforced."
+           if staging == total else
+           f"{staging} of {total} attack signatures are in staging, so they are not yet enforced.")
+    return engine.result(meta, cid, "fail", msg, severity=sev, score=score)
+
+
+def _check_threat_campaign(pol, meta):
+    """Threat Campaigns — F5's curated, low-false-positive campaign signatures."""
+    cid = "threat_campaign"
+    tc = pol.get("threatCampaignSettings") or {}
+    enabled = tc.get("enabledCount")
+    if enabled is None:
+        # Declarative JSON without per-campaign detail: fall back to isEnabled.
+        if tc.get("isEnabled") is True:
+            return engine.result(meta, cid, "pass",
+                                 "Threat Campaigns are enabled for low-false-positive, high-confidence blocking.")
+        return engine.result(meta, cid, "fail",
+                             "Threat Campaigns are not enabled on the policy, so F5's curated, "
+                             "high-confidence campaign signatures are not applied.",
+                             severity="warning", score=2)
+    total = tc.get("total")
+    active = tc.get("activeCount") or 0
+    if not enabled:
+        return engine.result(meta, cid, "fail",
+                             "Threat Campaigns are not enabled on the policy, so F5's curated, "
+                             "high-confidence campaign signatures are not applied.",
+                             severity="warning", score=2)
+    if not active:
+        return engine.result(meta, cid, "fail",
+                             f"All {enabled} enabled Threat Campaign(s) are in staging, so they only log "
+                             "and do not block yet.",
+                             severity="warning", score=1)
+    return engine.result(meta, cid, "pass",
+                         f"Threat Campaigns are enabled — {active} of {total} campaign(s) are actively "
+                         "enforced for low-false-positive, high-confidence blocking.")
+
+
 def _check_violation_rating_threat(pol, meta):
     return _blocking_gate(pol, meta, "violation_rating_threat",
                           "VIOL_RATING_THREAT_DETECTED", "Violation Rating Threat detected")
@@ -682,6 +811,11 @@ CHECKS = {
     "accessibleOnlyThroughTheHttpProtocol": _check_cookie_httponly,
     "securedOverHttpsConnection": _check_cookie_secure,
     "insertSameSiteAttribute": _check_cookie_samesite,
+    "signature_sets": _check_signature_sets,
+    "signature_staging": _check_signature_staging,
+    "signatures_disabled": _check_signatures_disabled,
+    "signatures_in_staging": _check_signatures_in_staging,
+    "threat_campaign": _check_threat_campaign,
     "brute_force": _check_brute_force,
     "illegal_host_name": _check_illegal_host_name,
     "host_name_mismatch": _check_host_name_mismatch,
