@@ -88,7 +88,8 @@ def _check_csrf_authentication_expired(pol, meta):
     csrf = pol["csrf"]
     if csrf.get("enabled") is not True:
         return engine.result(meta, cid, "na",
-                             "Skipped — CSRF Protection is not enabled, so token expiration does not apply.")
+                             "Skipped — the CSRF authentication expired check does not apply: CSRF Protection "
+                             "is not enabled, so no tokens are issued to expire.")
     exp = csrf.get("expirationTimeInSeconds")
     disabled = str(exp).strip().lower() == "disabled" or exp in (0, "0")
     if disabled:
