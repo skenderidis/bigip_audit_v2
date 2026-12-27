@@ -97,10 +97,7 @@ export default function Catalog() {
                         {i === 0 && (
                           <td rowSpan={fieldRows.length}
                             className="w-1/5 px-3 pt-3 align-top border-t border-r border-gray-200">
-                            <span className="font-mono text-xs text-gray-700">{c.id || c.label}</span>
-                            {c.label && c.label !== c.id && (
-                              <span className="mt-1 block text-[11px] text-gray-500">{c.label}</span>
-                            )}
+                            <span className="text-sm font-semibold text-gray-800">{c.label || c.id}</span>
                           </td>
                         )}
                         <td className={`px-3 py-1 ${i === 0 ? 'border-t border-gray-200 pt-3' : ''} ${i === fieldRows.length - 1 ? 'pb-3' : ''}`}>
