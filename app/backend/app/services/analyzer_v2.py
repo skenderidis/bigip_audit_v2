@@ -464,6 +464,44 @@ def _check_brute_force(pol, meta):
                          f"page(s).{extra}")
 
 
+def _check_illegal_host_name(pol, meta):
+    """Illegal host name (VIOL_HOSTNAME): enforcing it only does something if the
+    policy defines a valid-host-names allow-list to validate the Host header against.
+    Migrated from legacy host_names_empty."""
+    cid = "illegal_host_name"
+    if not engine.enforced(pol, "VIOL_HOSTNAME"):
+        return engine.result(meta, cid, "na",
+                             "Skipped — the Illegal Host Name (VIOL_HOSTNAME) violation is not enforced.")
+    hn = pol.get("hostNames") or []
+    if not hn:
+        return engine.result(meta, cid, "fail",
+                             "The Illegal Host Name violation is enforced, but no valid host names are "
+                             "defined, so there is no allow-list to validate the Host header against and "
+                             "the violation cannot trigger. Define the host name(s) the application serves.",
+                             severity="warning", score=2)
+    return engine.result(meta, cid, "pass",
+                         f"The Illegal Host Name violation is enforced and {len(hn)} valid host name(s) "
+                         "are defined, so requests with an unexpected Host header are rejected.")
+
+
+def _check_host_name_mismatch(pol, meta):
+    """Host name mismatch (VIOL_HOSTNAME_MISMATCH): a request self-consistency
+    check (Host header vs request-line host). Low false-positive hardening — it
+    should simply be enforced; no supporting config is required."""
+    cid = "host_name_mismatch"
+    if engine.enforced(pol, "VIOL_HOSTNAME_MISMATCH"):
+        return engine.result(meta, cid, "pass",
+                             "The Host name mismatch violation is enforced, so requests whose Host header "
+                             "disagrees with the host in the request line are rejected — a defense against "
+                             "HTTP request smuggling and cache poisoning.")
+    return engine.result(meta, cid, "fail",
+                         "The Host name mismatch violation is not enforced. It is a low-false-positive "
+                         "hardening control that blocks requests where the Host header and the request-line "
+                         "host disagree (a request-smuggling / cache-poisoning signal). Enable it with "
+                         "alarm and block.",
+                         severity="warning", score=2)
+
+
 def _check_login_url_bypassed(pol, meta):
     """Login URL bypassed (VIOL_LOGIN_URL_BYPASSED): enforcing it only does
     something if Authenticated URLs are defined for login to gate."""
@@ -612,6 +650,8 @@ CHECKS = {
     "securedOverHttpsConnection": _check_cookie_secure,
     "insertSameSiteAttribute": _check_cookie_samesite,
     "brute_force": _check_brute_force,
+    "illegal_host_name": _check_illegal_host_name,
+    "host_name_mismatch": _check_host_name_mismatch,
     "login_url_bypassed": _check_login_url_bypassed,
     "login_url_expired": _check_login_url_expired,
     "url_wildcard": _check_url_wildcard,

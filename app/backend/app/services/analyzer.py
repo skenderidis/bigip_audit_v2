@@ -193,6 +193,7 @@ _VIOL_NAMES = {
     "VIOL_BRUTE_FORCE": "Brute Force: Maximum login attempts are exceeded",
     "VIOL_LOGIN_URL_BYPASSED": "Login URL bypassed",
     "VIOL_LOGIN_URL_EXPIRED": "Login URL expired",
+    "VIOL_HOSTNAME_MISMATCH": "Host name mismatch",
 }
 
 # Which BIG-IP violation each control concerns. Controls NOT in this map are
@@ -1011,7 +1012,7 @@ ALL_CHECKS = [
     # check_file_types — fully migrated to analyzer_v2 (wildcard/allow-list, staging, length limits).
     check_redirection_domains,
     # check_geolocation — migrated to analyzer_v2 (new catalog). Kept defined above.
-    check_host_names,
+    # check_host_names — migrated to analyzer_v2 (illegal_host_name). Kept defined above.
     check_server_technologies,
     check_threat_campaign,
     # check_data_guard — migrated to analyzer_v2 (enabled + sensitive types + Enforce URL list).

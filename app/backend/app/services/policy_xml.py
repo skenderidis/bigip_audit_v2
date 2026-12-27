@@ -285,6 +285,22 @@ def _brute_force(root):
     return entries
 
 
+def _host_names(root):
+    """Valid host names (the policy's host allow-list), under <valid_host_names>.
+    Children carry the name as a 'name' attribute or element text. (SSRF hosts
+    under <ssrf_hosts>/<host> are a different list and are not included here.)"""
+    out = []
+    for el in root.iter("valid_host_names"):
+        for c in list(el):
+            name = c.get("name") or (c.text or "").strip()
+            if name:
+                out.append({
+                    "name": name,
+                    "includeSubdomains": _b(c.get("include_subdomains", "false")),
+                })
+    return out
+
+
 def _login_enforcement(root):
     """Login-enforcement config under <flow_access>: the session <expiration_period>
     (seconds; 0/absent = no expiry) and the <authenticated_url> list (URLs that
@@ -547,6 +563,7 @@ def xml_to_policy(xml_bytes: bytes) -> dict:
         "brute-force-attack-preventions": _brute_force(root),
         "login-pages": _login_pages(root),
         "login-enforcement": _login_enforcement(root),
+        "host-names": _host_names(root),
         "methods": _methods(root),
         "urls": _urls(root),
         "parameters": _parameters(root),

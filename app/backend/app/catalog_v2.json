@@ -241,6 +241,28 @@
     "risk": "Without Brute Force protection (or with it enabled but no login pages to watch), attackers can make unlimited automated login attempts, enabling password-guessing and credential-stuffing against user accounts.",
     "remediation": "Enable Brute Force protection and define the application's login page(s) under Security > Policy > Brute Force Attack Preventions / Login Pages, so repeated login attempts are detected and mitigated."
   },
+  "illegal_host_name": {
+    "label": "Illegal host name",
+    "violation": "VIOL_HOSTNAME",
+    "violation_name": "Illegal host name",
+    "section": "Headers",
+    "severity": "warning",
+    "score": 2.0,
+    "txt": "The Illegal Host Name violation rejects requests whose Host header is not one of the policy's valid host names. It only works if a valid-host-names allow-list is defined; otherwise there is nothing to validate against.",
+    "risk": "If the violation is enforced but no valid host names are defined, the Host header is not validated at all — requests claiming any host (including those used in cache-poisoning or host-header injection attacks) are accepted.",
+    "remediation": "Define the host name(s) the application serves under Security > Policy > Headers > Valid Host Names, and keep the Illegal Host Name (VIOL_HOSTNAME) violation enforced."
+  },
+  "host_name_mismatch": {
+    "label": "Host name mismatch",
+    "violation": "VIOL_HOSTNAME_MISMATCH",
+    "violation_name": "Host name mismatch",
+    "section": "Headers",
+    "severity": "warning",
+    "score": 2.0,
+    "txt": "The Host name mismatch violation rejects requests where the Host header disagrees with the host named in the request line (absolute URI). It is a request self-consistency check and requires no host-name list, so it is safe to enforce on virtually any policy.",
+    "risk": "Requests that carry conflicting host information are a signal of HTTP request smuggling, desync and cache-poisoning attacks. With the violation disabled, such ambiguous requests are passed through.",
+    "remediation": "Enable the Host name mismatch (VIOL_HOSTNAME_MISMATCH) violation with alarm and block — it is a low-false-positive hardening control that needs no additional configuration."
+  },
   "login_url_bypassed": {
     "label": "Login URL bypassed",
     "violation": "VIOL_LOGIN_URL_BYPASSED",
