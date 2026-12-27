@@ -4,7 +4,6 @@ import { getCatalogV2, saveCatalogV2 } from '../api/auditPolicies'
 // Editable catalog of migrated analyzer checks. Mirrors the look of the old
 // Violation Catalog (Settings): a Name column with one editable field per row.
 
-const SEV_DOT = { error: '#dc2626', warning: '#f59e0b', info: '#0ea5e9' }
 const inputCls = 'text-sm border border-gray-200 rounded px-2 py-1 w-full focus:outline-none focus:ring-1 focus:ring-indigo-300'
 
 export default function Catalog() {
@@ -127,15 +126,12 @@ export default function Catalog() {
                     <input value={val(id, 'section')} onChange={e => setField(id, 'section', e.target.value)} className={inputCls} />
                   ) },
                   { key: 'severity', label: 'Severity', control: (
-                    <span className="inline-flex items-center gap-2">
-                      <span className="h-2 w-2 rounded-full" style={{ background: SEV_DOT[val(id, 'severity')] || '#9ca3af' }} />
-                      <select value={val(id, 'severity')} onChange={e => setField(id, 'severity', e.target.value)}
-                        className="text-sm border border-gray-200 rounded px-2 py-1 bg-white">
-                        <option value="error">error</option>
-                        <option value="warning">warning</option>
-                        <option value="info">info</option>
-                      </select>
-                    </span>
+                    <select value={val(id, 'severity')} onChange={e => setField(id, 'severity', e.target.value)}
+                      className="text-sm border border-gray-200 rounded px-2 py-1 bg-white">
+                      <option value="error">error</option>
+                      <option value="warning">warning</option>
+                      <option value="info">info</option>
+                    </select>
                   ) },
                   { key: 'score', label: 'Score', control: (
                     <input type="number" step="0.5" value={val(id, 'score')} onChange={e => setField(id, 'score', e.target.value)}
