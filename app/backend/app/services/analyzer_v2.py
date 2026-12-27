@@ -83,6 +83,22 @@ def _check_failed_to_convert_character(pol, meta):
                           "VIOL_ENCODING", "Failed to convert character")
 
 
+def _check_malformed_xml(pol, meta):
+    return _blocking_gate(pol, meta, "malformed_xml", "VIOL_XML_MALFORMED", "Malformed XML data")
+
+
+def _check_malformed_json(pol, meta):
+    return _blocking_gate(pol, meta, "malformed_json", "VIOL_JSON_MALFORMED", "Malformed JSON data")
+
+
+def _check_malformed_gwt(pol, meta):
+    return _blocking_gate(pol, meta, "malformed_gwt", "VIOL_GWT_MALFORMED", "Malformed GWT data")
+
+
+def _check_malformed_graphql(pol, meta):
+    return _blocking_gate(pol, meta, "malformed_graphql", "VIOL_GRAPHQL_MALFORMED", "Malformed GraphQL data")
+
+
 def _check_modified_domain_cookie(pol, meta):
     """The Modified domain cookie(s) violation only protects cookies whose
     enforcement type is 'enforce' and that are not in staging. With no such
@@ -800,6 +816,10 @@ CHECKS = {
     "violation_rating_need_examination": _check_violation_rating_need_examination,
     "asm_cookie_modified": _check_asm_cookie_modified,
     "modified_domain_cookie": _check_modified_domain_cookie,
+    "malformed_xml": _check_malformed_xml,
+    "malformed_json": _check_malformed_json,
+    "malformed_gwt": _check_malformed_gwt,
+    "malformed_graphql": _check_malformed_graphql,
     "failed_to_convert_character": _check_failed_to_convert_character,
     "csrf_authentication_expired": _check_csrf_authentication_expired,
     "maximumCookieHeaderLength": _check_cookie_header_length,

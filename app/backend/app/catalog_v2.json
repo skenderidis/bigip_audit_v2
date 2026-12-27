@@ -296,6 +296,50 @@
     "risk": "Without Threat Campaigns enabled (or with all campaigns left in staging), the policy misses F5's high-confidence protection against current, known attack campaigns.",
     "remediation": "Enable Threat Campaigns under Security > Policy > Threat Campaigns, keep the campaigns out of staging once reviewed, and keep the Threat Campaign detected (VIOL_THREAT_CAMPAIGN) violation enforced."
   },
+  "malformed_json": {
+    "label": "Malformed JSON data",
+    "violation": "VIOL_JSON_MALFORMED",
+    "violation_name": "Malformed JSON data",
+    "section": "Content Profiles",
+    "severity": "warning",
+    "score": 2.0,
+    "txt": "The Malformed JSON data (VIOL_JSON_MALFORMED) violation is active but not set to Block, so requests with JSON that does not parse against the JSON profile are detected but still allowed through.",
+    "risk": "Malformed JSON can smuggle payloads past parsers or exploit differences between the WAF and the back-end parser. If the violation only alarms, such requests are not blocked.",
+    "remediation": "Set the Malformed JSON data (VIOL_JSON_MALFORMED) violation to Block under Security > Policy Building > Blocking."
+  },
+  "malformed_xml": {
+    "label": "Malformed XML data",
+    "violation": "VIOL_XML_MALFORMED",
+    "violation_name": "Malformed XML data",
+    "section": "Content Profiles",
+    "severity": "warning",
+    "score": 2.0,
+    "txt": "The Malformed XML data (VIOL_XML_MALFORMED) violation is active but not set to Block, so requests with XML that does not parse against the XML profile are detected but still allowed through.",
+    "risk": "Malformed XML can carry injection or entity-expansion payloads and exploit parser discrepancies between the WAF and the back-end. If the violation only alarms, such requests are not blocked.",
+    "remediation": "Set the Malformed XML data (VIOL_XML_MALFORMED) violation to Block under Security > Policy Building > Blocking."
+  },
+  "malformed_gwt": {
+    "label": "Malformed GWT data",
+    "violation": "VIOL_GWT_MALFORMED",
+    "violation_name": "Malformed GWT data",
+    "section": "Content Profiles",
+    "severity": "warning",
+    "score": 2.0,
+    "txt": "The Malformed GWT data (VIOL_GWT_MALFORMED) violation is active but not set to Block, so requests with GWT (Google Web Toolkit) data that does not parse against the GWT profile are detected but still allowed through.",
+    "risk": "Malformed GWT data can smuggle payloads past parsers or exploit parser discrepancies between the WAF and the back-end. If the violation only alarms, such requests are not blocked.",
+    "remediation": "Set the Malformed GWT data (VIOL_GWT_MALFORMED) violation to Block under Security > Policy Building > Blocking."
+  },
+  "malformed_graphql": {
+    "label": "Malformed GraphQL data",
+    "violation": "VIOL_GRAPHQL_MALFORMED",
+    "violation_name": "Malformed GraphQL data",
+    "section": "Content Profiles",
+    "severity": "warning",
+    "score": 2.0,
+    "txt": "The Malformed GraphQL data (VIOL_GRAPHQL_MALFORMED) violation is active but not set to Block, so requests with GraphQL that does not parse against the GraphQL profile are detected but still allowed through.",
+    "risk": "Malformed GraphQL can carry injection payloads or exploit parser discrepancies between the WAF and the back-end. If the violation only alarms, such requests are not blocked.",
+    "remediation": "Set the Malformed GraphQL data (VIOL_GRAPHQL_MALFORMED) violation to Block under Security > Policy Building > Blocking."
+  },
   "modified_domain_cookie": {
     "label": "Modified domain cookie(s)",
     "violation": "VIOL_MODIFIED_DOMAIN_COOKIE",

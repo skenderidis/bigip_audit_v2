@@ -197,6 +197,10 @@ _VIOL_NAMES = {
     "VIOL_RATING_THREAT_DETECTED": "Violation Rating Threat detected",
     "VIOL_RATING_NEED_EXAMINATION_DETECTED": "Violation Rating Need Examination detected",
     "VIOL_MODIFIED_DOMAIN_COOKIE": "Modified domain cookie(s)",
+    "VIOL_XML_MALFORMED": "Malformed XML data",
+    "VIOL_JSON_MALFORMED": "Malformed JSON data",
+    "VIOL_GWT_MALFORMED": "Malformed GWT data",
+    "VIOL_GRAPHQL_MALFORMED": "Malformed GraphQL data",
 }
 
 # Which BIG-IP violation each control concerns. Controls NOT in this map are
