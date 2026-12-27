@@ -155,19 +155,18 @@ export default function PolicyDetail() {
         <Card>
           <PanelHeader title="Overview" />
           <div className="p-4">
-            <div className="grid grid-cols-2 gap-y-4 text-center mb-5">
+            <div className="text-center mb-5">
+              <div className="mx-auto rounded-2xl flex items-center justify-center" style={{ width: 160, height: 160, background: grade ? grade.bg : '#e5e7eb' }}>
+                <span className="text-white font-bold" style={{ fontSize: '5rem', lineHeight: 1 }}>{grade ? grade.g : '–'}</span>
+              </div>
+              <div className="text-xs text-gray-400 mt-2">{grade ? `Score: ${score}/100` : (pol === 'error' ? 'error' : pol ? 'not analyzed' : 'loading…')}</div>
+            </div>
+            <div className="grid grid-cols-2 gap-y-4 text-center">
               <div className="border-r border-gray-100"><div className="flex items-center justify-center gap-1 text-rose-600 text-sm font-medium"><SevIcon sev="error" /> Error</div><div className="text-2xl font-bold text-gray-900 mt-1">{counts.error}</div></div>
               <div><div className="flex items-center justify-center gap-1 text-amber-500 text-sm font-medium"><SevIcon sev="warning" /> Warning</div><div className="text-2xl font-bold text-gray-900 mt-1">{counts.warning}</div></div>
               <div className="border-r border-gray-100 border-t pt-4"><div className="flex items-center justify-center gap-1 text-sky-500 text-sm font-medium"><SevIcon sev="info" /> Info</div><div className="text-2xl font-bold text-gray-900 mt-1">{counts.info}</div></div>
               <div className="border-t border-gray-100 pt-4"><div className="flex items-center justify-center gap-1 text-emerald-600 text-sm font-medium"><SevIcon sev="pass" /> Passed</div><div className="text-2xl font-bold text-gray-900 mt-1">{passedChecks.length}</div></div>
               <div className="col-span-2 border-t border-gray-100 pt-4"><div className="flex items-center justify-center gap-1 text-gray-400 text-sm font-medium"><SevIcon sev="skipped" /> Skipped</div><div className="text-2xl font-bold text-gray-900 mt-1">{skippedChecks.length}</div></div>
-            </div>
-            <div className="text-center">
-              <div className="text-sm text-gray-500 mb-2">Score:</div>
-              <div className="mx-auto rounded-2xl flex items-center justify-center" style={{ width: 160, height: 160, background: grade ? grade.bg : '#e5e7eb' }}>
-                <span className="text-white font-bold" style={{ fontSize: '5rem', lineHeight: 1 }}>{grade ? grade.g : '–'}</span>
-              </div>
-              <div className="text-xs text-gray-400 mt-2">{grade ? `Score: ${score}/100` : (pol === 'error' ? 'error' : pol ? 'not analyzed' : 'loading…')}</div>
             </div>
           </div>
         </Card>
