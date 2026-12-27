@@ -1051,7 +1051,7 @@ ALL_CHECKS = [
     check_host_names,
     check_server_technologies,
     check_threat_campaign,
-    check_data_guard,
+    # check_data_guard — migrated to analyzer_v2 (enabled + sensitive types + Enforce URL list).
     # check_csrf — migrated to analyzer_v2 (new catalog). Kept defined above.
 ]
 

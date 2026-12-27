@@ -108,5 +108,16 @@
     "txt": "The maximum HTTP header length is set to 'any', so the Illegal Header Length violation can never trigger.",
     "risk": "Unbounded header length allows oversized headers used for buffer-exhaustion, evasion and denial-of-service against the WAF or back-end servers.",
     "remediation": "Set a reasonable maximum HTTP header length under Security > Headers length settings so the Illegal Header Length violation is enforced."
+  },
+  "data_guard": {
+    "label": "Data Guard",
+    "violation": "VIOL_DATA_GUARD",
+    "violation_name": "Data Guard: information leakage detected",
+    "section": "Data Guard",
+    "severity": "error",
+    "score": 5.0,
+    "txt": "Data Guard should be enabled, detect at least credit card numbers and/or custom patterns, and be scoped to an Enforce URL list. Without the URL list it scans every response, wasting resources and causing false positives.",
+    "risk": "If Data Guard is disabled, sensitive data (credit cards, SSNs, custom patterns) is not masked in responses. If it is enabled but not scoped to an Enforce URL list, it inspects every response body — heavy on resources and a frequent source of false positives.",
+    "remediation": "Enable Data Guard, turn on credit card detection and/or custom patterns, and set Enforcement to 'Enforce URL list' with the specific URLs that return sensitive data under Security > Data Guard."
   }
 }

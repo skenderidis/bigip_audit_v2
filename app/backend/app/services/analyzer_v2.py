@@ -152,6 +152,39 @@ def _check_ipi(pol, meta):
                          f"IP Intelligence is enabled with all {total} reputation categories blocking.")
 
 
+def _check_data_guard(pol, meta):
+    """Data Guard: enabled + (credit card and/or custom patterns) + an Enforce URL list."""
+    cid = "data_guard"
+    if not engine.enforced(pol, "VIOL_DATA_GUARD"):
+        return engine.result(meta, cid, "na",
+                             "Skipped — the Data Guard (VIOL_DATA_GUARD) violation is not enforced.")
+    dg = pol.get("dataGuard") or {}
+    if dg.get("enabled") is not True:
+        return engine.result(meta, cid, "fail",
+                             "Data Guard is disabled, so sensitive data (credit cards, SSNs, custom "
+                             "patterns) is not masked in responses.")
+    mode = (dg.get("enforcementMode") or "").lower()
+    urls = dg.get("enforcementUrls") or dg.get("urls") or []
+    scoped = mode in ("enforce-urls-in-list", "enforce_url_list_only")
+    has_cc = dg.get("creditCardNumbers") is True
+    has_custom = bool(dg.get("customPatterns")) and bool(dg.get("customPatternsList"))
+    issues = []
+    if not scoped:
+        issues.append("it is not scoped to an Enforce URL list (it scans every response), "
+                      "which wastes resources and causes false positives")
+    elif not urls:
+        issues.append("it is set to enforce a URL list but that list is empty")
+    if not (has_cc or has_custom):
+        issues.append("neither credit card detection nor custom patterns are enabled")
+    if issues:
+        return engine.result(meta, cid, "fail",
+                             "Data Guard is enabled, but " + "; and ".join(issues) + ".",
+                             severity="warning", score=3)
+    return engine.result(meta, cid, "pass",
+                         f"Data Guard is enabled, scoped to an Enforce URL list ({len(urls)} URL(s)), "
+                         "and detecting sensitive data.")
+
+
 def _check_geo_count(pol, meta):
     cid = "geo_count"
     if not engine.enforced(pol, "VIOL_GEOLOCATION"):
@@ -178,5 +211,6 @@ CHECKS = {
     "maximumCookieHeaderLength": _check_cookie_header_length,
     "maximumHttpHeaderLength": _check_http_header_length,
     "ipi_enabled": _check_ipi,
+    "data_guard": _check_data_guard,
     "geo_count": _check_geo_count,
 }

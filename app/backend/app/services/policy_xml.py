@@ -181,14 +181,40 @@ def _signature_sets(root):
     return out
 
 
+_DG_MODE = {
+    "enforce_all_except_url_list": "ignore-urls-in-list",
+    "enforce_url_list_only": "enforce-urls-in-list",
+}
+
+
 def _data_guard(root):
     d = root.find("data_guard")
     if d is None:
         return {}
-    return {
+    raw_mode = _txt(d, "enforcement_mode")
+    out = {
         "enabled": _b(_txt(d, "enabled", "false")),
-        "enforcementMode": _txt(d, "enforcement_mode"),
+        "maskData": _b(_txt(d, "mask_data", "false")),
+        "creditCardNumbers": _b(_txt(d, "credit_card_numbers", "false")),
+        "usSocialSecurityNumbers": _b(_txt(d, "social_security_numbers", "false")),
+        "customPatterns": _b(_txt(d, "check_custom_patterns", "false")),
+        "enforcementMode": _DG_MODE.get(raw_mode, raw_mode),
     }
+    for tag in ("url_list", "urls", "enforced_urls"):
+        e = d.find(tag)
+        if e is not None:
+            vals = [(u.get("name") or (u.text or "").strip()) for u in e]
+            vals = [v for v in vals if v]
+            if vals:
+                out["enforcementUrls"] = vals
+                break
+    cp = d.find("custom_patterns")
+    if cp is not None:
+        pats = [(p.get("name") or (p.text or "").strip()) for p in cp]
+        pats = [p for p in pats if p]
+        if pats:
+            out["customPatternsList"] = pats
+    return out
 
 
 def _antivirus(root):
