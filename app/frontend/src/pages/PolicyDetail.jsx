@@ -120,7 +120,7 @@ export default function PolicyDetail() {
       </>} />
 
       {/* top row */}
-      <div className="grid gap-4 mb-4" style={{ gridTemplateColumns: 'minmax(280px, 32%) 1fr' }}>
+      <div className="grid gap-4 mb-4" style={{ gridTemplateColumns: 'minmax(200px, 22.4%) 1fr' }}>
         {/* Overview */}
         <Card>
           <PanelHeader title="Overview" />
