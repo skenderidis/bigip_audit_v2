@@ -1033,7 +1033,7 @@ ALL_CHECKS = [
     check_policy_builder,
     check_blocking_settings,
     # check_evasions — migrated to analyzer_v2 (consolidated evasion-technique check).
-    check_compliance,
+    # check_compliance — migrated to analyzer_v2 (consolidated HTTP protocol compliance check).
     check_signature_sets,
     check_signature_overview,
     check_urls,

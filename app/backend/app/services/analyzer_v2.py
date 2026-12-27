@@ -211,6 +211,32 @@ def _check_evasions(pol, meta):
                          severity="warning", score=2)
 
 
+def _check_http_compliance(pol, meta):
+    """Consolidated HTTP protocol compliance check — one row covering all sub-checks."""
+    cid = "http_compliance"
+    if not engine.enforced(pol, "VIOL_HTTP_PROTOCOL"):
+        return engine.result(meta, cid, "na",
+                             "Skipped — the HTTP protocol compliance (VIOL_HTTP_PROTOCOL) violation is not enforced.")
+    protos = pol.get("httpProtocols") or []
+    if not protos:
+        return engine.result(meta, cid, "na",
+                             "Skipped — no HTTP protocol compliance settings are defined on the policy.")
+    total = len(protos)
+    disabled = [e for e in protos if e.get("enabled") is False]
+    nd = len(disabled)
+    if nd == 0:
+        return engine.result(meta, cid, "pass",
+                             f"All {total} HTTP protocol compliance checks are enabled.")
+    if nd == total:
+        return engine.result(meta, cid, "fail",
+                             f"All {total} HTTP protocol compliance checks are disabled, so malformed "
+                             "requests are not rejected.")
+    names = ", ".join((e.get("description") or "?") for e in disabled)
+    return engine.result(meta, cid, "fail",
+                         f"{nd} of {total} HTTP protocol compliance checks are disabled ({names}).",
+                         severity="warning", score=2)
+
+
 def _check_geo_count(pol, meta):
     cid = "geo_count"
     if not engine.enforced(pol, "VIOL_GEOLOCATION"):
@@ -239,5 +265,6 @@ CHECKS = {
     "ipi_enabled": _check_ipi,
     "data_guard": _check_data_guard,
     "evasions": _check_evasions,
+    "http_compliance": _check_http_compliance,
     "geo_count": _check_geo_count,
 }

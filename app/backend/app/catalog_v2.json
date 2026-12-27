@@ -130,5 +130,16 @@
     "txt": "One or more evasion-technique sub-checks (bad unescaping, directory traversal, multiple/%u decoding, IIS Unicode/backslashes, Apache whitespace, etc.) are disabled, so attackers can obfuscate attacks to slip past signatures.",
     "risk": "Evasion techniques let attackers encode or mangle a payload (double-encoding, bare-byte, path tricks) so it bypasses attack signatures while still being decoded by the back-end. Disabled sub-checks leave those bypasses open.",
     "remediation": "Enable all evasion-technique checks under Security > Policy > Blocking > Evasion Techniques, and keep the Evasion technique detected (VIOL_EVASION) violation enforced."
+  },
+  "http_compliance": {
+    "label": "HTTP protocol compliance",
+    "violation": "VIOL_HTTP_PROTOCOL",
+    "violation_name": "HTTP protocol compliance failed",
+    "section": "HTTP Compliance",
+    "severity": "error",
+    "score": 5.0,
+    "txt": "One or more HTTP protocol compliance sub-checks (bad host header, several Content-Length headers, chunked+Content-Length, CRLF, null in request, etc.) are disabled, so malformed or smuggling-style requests are not rejected.",
+    "risk": "HTTP protocol compliance checks catch malformed requests used for request smuggling, response splitting and parser-confusion attacks. Disabled sub-checks let those malformed requests through to the back-end.",
+    "remediation": "Enable all HTTP protocol compliance checks under Security > Policy > Blocking > HTTP Protocol Compliance, and keep the HTTP protocol compliance failed (VIOL_HTTP_PROTOCOL) violation enforced."
   }
 }
