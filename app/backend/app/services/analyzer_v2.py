@@ -83,6 +83,20 @@ def _check_failed_to_convert_character(pol, meta):
                           "VIOL_ENCODING", "Failed to convert character")
 
 
+def _check_csrf_authentication_expired(pol, meta):
+    cid = "csrf_authentication_expired"
+    csrf = pol["csrf"]
+    if csrf.get("enabled") is not True:
+        return engine.result(meta, cid, "na",
+                             "Skipped — CSRF Protection is not enabled, so token expiration does not apply.")
+    exp = csrf.get("expirationTimeInSeconds")
+    disabled = str(exp).strip().lower() == "disabled" or exp in (0, "0")
+    if disabled:
+        return engine.result(meta, cid, "fail", meta.get("txt", ""))
+    return engine.result(meta, cid, "pass",
+                         f"CSRF tokens expire after {exp} seconds, so the expiry violation can trigger.")
+
+
 def _check_geo_count(pol, meta):
     cid = "geo_count"
     if not engine.enforced(pol, "VIOL_GEOLOCATION"):
@@ -105,5 +119,6 @@ CHECKS = {
     "cookie_rfc_compliant": _check_cookie_rfc_compliant,
     "asm_cookie_modified": _check_asm_cookie_modified,
     "failed_to_convert_character": _check_failed_to_convert_character,
+    "csrf_authentication_expired": _check_csrf_authentication_expired,
     "geo_count": _check_geo_count,
 }

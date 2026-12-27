@@ -64,5 +64,16 @@
     "txt": "No countries are configured on the geolocation disallowed list, so no traffic is blocked by source country.",
     "risk": "Impact depends on the application's audience; without geo restrictions, traffic from regions the business never serves (a common source of attacks) is not filtered.",
     "remediation": "If the application serves only specific regions, add the countries to block to the disallowed list under Security > Policy > Geolocation Enforcement."
+  },
+  "csrf_authentication_expired": {
+    "label": "CSRF authentication expired",
+    "violation": "VIOL_CSRF_EXPIRED",
+    "violation_name": "CSRF authentication expired",
+    "section": "CSRF",
+    "severity": "warning",
+    "score": 1.0,
+    "txt": "CSRF Protection is enabled but the CSRF token expiration (expirationTimeInSeconds) is set to 'disabled', so tokens never expire and the CSRF authentication expired (VIOL_CSRF_EXPIRED) violation can never trigger.",
+    "risk": "With no token expiration, a CSRF token captured or leaked once remains valid indefinitely, widening the window for an attacker to replay it, and the expiry-based protection the violation provides is effectively off.",
+    "remediation": "Set a finite CSRF token expiration time under Security > Application Security > CSRF Protection (expirationTimeInSeconds) so stale tokens are rejected and the violation can trigger."
   }
 }

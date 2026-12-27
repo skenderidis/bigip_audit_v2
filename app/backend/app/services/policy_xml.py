@@ -114,7 +114,15 @@ def _csrf(root):
     c = root.find("csrf")
     if c is None:
         return {}, []
+    exp = _txt(c, "expiration_time_in_seconds")
+    if exp is not None:
+        exp_val = "disabled" if str(exp).strip().lower() == "disabled" else (_i(exp, exp))
+    else:
+        exp_val = None
     prot = {"enabled": _b(_txt(c, "enabled", "false"))}
+    if exp_val is not None:
+        prot["expirationTimeInSeconds"] = exp_val
+    prot["sslOnly"] = _b(_txt(c, "ssl_only", "false"))
     urls = []
     for u in c.findall("csrf_url"):
         urls.append({
