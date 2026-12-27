@@ -88,26 +88,23 @@ def _violations(blocking):
     return out
 
 
+def _setting_state(e):
+    """Evasion / HTTP-compliance settings encode state as the element's TEXT
+    ('enabled'/'disabled'), the name as a @name attribute, and Policy-Builder
+    tracking as @policy_builder_tracking — not as child elements."""
+    return {
+        "description": e.get("name") or _txt(e, "description") or "",
+        "enabled": (e.text or "").strip().lower() == "enabled",
+        "learn": (e.get("policy_builder_tracking") or "").strip().lower() == "enabled",
+    }
+
+
 def _evasions(blocking):
-    out = []
-    for e in blocking.findall("evasion_setting"):
-        out.append({
-            "description": _txt(e, "description") or e.get("name") or "",
-            "enabled": _b(_txt(e, "enabled", _txt(e, "enable", "false"))),
-            "learn": _b(_txt(e, "learn", "false")),
-        })
-    return out
+    return [_setting_state(e) for e in blocking.findall("evasion_setting")]
 
 
 def _http_protocols(blocking):
-    out = []
-    for e in blocking.findall("http_protocol_compliance_setting"):
-        out.append({
-            "description": _txt(e, "description") or e.get("name") or "",
-            "enabled": _b(_txt(e, "enabled", _txt(e, "enable", "false"))),
-            "learn": _b(_txt(e, "learn", "false")),
-        })
-    return out
+    return [_setting_state(e) for e in blocking.findall("http_protocol_compliance_setting")]
 
 
 def _csrf(root):
