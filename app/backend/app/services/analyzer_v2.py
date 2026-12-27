@@ -19,7 +19,34 @@ def _check_csrf(pol, meta):
     return engine.result(meta, cid, "pass", "CSRF protection is enabled.")
 
 
+# The single wildcard rule BIG-IP creates by default when CSRF is enabled.
+_DEFAULT_CSRF_URL = {
+    "url": "*",
+    "method": "POST",
+    "enforcementAction": "verify-csrf-token",
+    "requiredParameters": "ignore",
+}
+
+
+def _is_default_csrf_url(u):
+    return isinstance(u, dict) and all(u.get(k) == v for k, v in _DEFAULT_CSRF_URL.items())
+
+
+def _check_csrf_default_config(pol, meta):
+    cid = "csrf_default_config"
+    # Only meaningful when CSRF is enabled AND enforced (block or alarm).
+    if pol["csrf"].get("enabled") is not True or not engine.enforced(pol, "VIOL_CSRF"):
+        return engine.result(meta, cid, "na",
+                             "Not evaluated — CSRF protection is not both enabled and enforced (block/alarm).")
+    urls = pol.get("csrfUrls") or []
+    if len(urls) == 1 and _is_default_csrf_url(urls[0]):
+        return engine.result(meta, cid, "fail", meta.get("txt", ""))
+    return engine.result(meta, cid, "pass",
+                         "CSRF URL rules go beyond the default '*' wildcard entry.")
+
+
 # Migrated checks: catalog id -> function(pol, meta) -> result
 CHECKS = {
     "csrf_unconfigured": _check_csrf,
+    "csrf_default_config": _check_csrf_default_config,
 }

@@ -9,5 +9,16 @@
     "txt": "The CSRF violation is enforced, but CSRF Protection is not enabled on the policy, so no anti-CSRF tokens are issued or validated.",
     "risk": "Authenticated users can be tricked into submitting forged state-changing requests (CSRF), letting an attacker perform actions on their behalf such as changing credentials, email or submitting transactions.",
     "remediation": "Enable CSRF Protection under Security > Application Security > CSRF Protection, define the URLs to protect and the token/expiration settings, and confirm the CSRF violation stays enforced."
+  },
+  "csrf_default_config": {
+    "label": "CSRF default configuration",
+    "violation": "VIOL_CSRF",
+    "violation_name": "CSRF attack detected",
+    "section": "CSRF",
+    "severity": "warning",
+    "score": 1.0,
+    "txt": "CSRF Protection is enabled and enforced, but the CSRF URL list holds only the default configuration — a single '*' wildcard entry (verify-csrf-token, POST, requiredParameters=ignore). Relying on the out-of-the-box default is a misconfiguration.",
+    "risk": "The default CSRF URL set applies one catch-all rule to every POST request, so endpoints that legitimately receive cross-site POSTs (APIs, callbacks, webhooks, SSO/OAuth redirects) are treated like protected forms. This produces false-positive CSRF violations and can block valid traffic.",
+    "remediation": "Replace the default '*' wildcard entry with explicit CSRF URL rules that match only the URLs rendering CSRF-protected forms, and exclude the endpoints that must accept cross-site POST requests."
   }
 }
