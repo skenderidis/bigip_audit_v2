@@ -5,6 +5,15 @@ import { Card, PageHeader, Btn } from '../components/ui'
 import AuditTable from '../components/AuditTable'
 import { getAuditPolicy, getPolicyConfig, analyzePolicy, deleteFinding, downloadPolicySummary, downloadPolicyReport } from '../api/auditPolicies'
 import { configScore, configGrade } from '../lib/configScore'
+import { CATALOG_CHECKS } from '../data/catalogChecks'
+
+// Migrated checks are defined in the new Catalog — the policy page sources their
+// severity / message / category / score from there, not the backend copy.
+const CATALOG_BY_ID = Object.fromEntries(CATALOG_CHECKS.map(c => [c.id, c]))
+const fromCatalog = (row) => {
+  const c = CATALOG_BY_ID[row.violation || row.control]
+  return c ? { ...row, severity: c.severity, message: c.condition, category: c.section, score: c.score, risk: c.risk, remediation: c.remediation } : row
+}
 
 // ── shared bits ──
 const DownloadIcon = () => (
@@ -88,7 +97,9 @@ export default function PolicyDetail() {
   }
   useEffect(load, [id])   // eslint-disable-line react-hooks/exhaustive-deps
 
-  const findings = (pol && pol !== 'error' ? pol.findings : null) || []
+  const rawFindings = (pol && pol !== 'error' ? pol.findings : null) || []
+  // For migrated checks, override the backend fields with the new Catalog's.
+  const findings = useMemo(() => rawFindings.map(fromCatalog), [pol])   // eslint-disable-line react-hooks/exhaustive-deps
   const controls = (pol && pol !== 'error' && Array.isArray(pol.controls) ? pol.controls : null) || []
   // Checks that passed (configured as recommended) — shown as green rows.
   const passedChecks = useMemo(
