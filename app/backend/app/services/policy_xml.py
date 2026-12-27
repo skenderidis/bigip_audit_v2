@@ -183,6 +183,7 @@ def _signature_sets(root):
 
 _DG_MODE = {
     "enforce_all_except_url_list": "ignore-urls-in-list",
+    "enforce_only_url_list": "enforce-urls-in-list",
     "enforce_url_list_only": "enforce-urls-in-list",
 }
 
@@ -200,14 +201,20 @@ def _data_guard(root):
         "customPatterns": _b(_txt(d, "check_custom_patterns", "false")),
         "enforcementMode": _DG_MODE.get(raw_mode, raw_mode),
     }
-    for tag in ("url_list", "urls", "enforced_urls"):
-        e = d.find(tag)
-        if e is not None:
-            vals = [(u.get("name") or (u.text or "").strip()) for u in e]
-            vals = [v for v in vals if v]
-            if vals:
-                out["enforcementUrls"] = vals
-                break
+    # Enforcement URLs are repeated <enforced_url> children of <data_guard>.
+    urls = [(u.text or "").strip() for u in d.findall("enforced_url")]
+    urls = [u for u in urls if u]
+    if not urls:
+        # Fallback: some exports nest the list under a container element.
+        for tag in ("url_list", "urls", "enforced_urls"):
+            e = d.find(tag)
+            if e is not None:
+                urls = [(u.get("name") or (u.text or "").strip()) for u in e]
+                urls = [u for u in urls if u]
+                if urls:
+                    break
+    if urls:
+        out["enforcementUrls"] = urls
     cp = d.find("custom_patterns")
     if cp is not None:
         pats = [(p.get("name") or (p.text or "").strip()) for p in cp]

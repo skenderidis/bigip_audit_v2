@@ -165,7 +165,7 @@ def _check_data_guard(pol, meta):
                              "patterns) is not masked in responses.")
     mode = (dg.get("enforcementMode") or "").lower()
     urls = dg.get("enforcementUrls") or dg.get("urls") or []
-    scoped = mode in ("enforce-urls-in-list", "enforce_url_list_only")
+    scoped = mode in ("enforce-urls-in-list", "enforce_only_url_list", "enforce_url_list_only")
     has_cc = dg.get("creditCardNumbers") is True
     has_custom = bool(dg.get("customPatterns")) and bool(dg.get("customPatternsList"))
     issues = []
