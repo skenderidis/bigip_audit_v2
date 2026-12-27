@@ -368,6 +368,31 @@ def _check_file_type_staging(pol, meta):
                          f"No file types are in staging; all {len(ft)} are actively enforced.")
 
 
+_RISKY_METHODS = ("TRACE", "TRACK", "CONNECT", "PUT", "DELETE", "PATCH")
+
+
+def _check_methods(pol, meta):
+    """Flag risky HTTP methods in the allowed-methods list (replaces the old
+    count-based methods_count + delete_method)."""
+    cid = "methods"
+    if not engine.enforced(pol, "VIOL_METHOD"):
+        return engine.result(meta, cid, "na",
+                             "Skipped — the Illegal Method (VIOL_METHOD) violation is not enforced.")
+    names = [(m.get("name") or "").upper() for m in (pol.get("methods") or []) if m.get("name")]
+    risky = []
+    for n in names:
+        if n in _RISKY_METHODS and n not in risky:
+            risky.append(n)
+    if risky:
+        return engine.result(meta, cid, "fail",
+                             f"Risky HTTP method(s) are allowed: {', '.join(risky)}. "
+                             "Remove methods the application does not use.")
+    if not names:
+        return engine.result(meta, cid, "pass", "No HTTP methods are configured as allowed.")
+    return engine.result(meta, cid, "pass",
+                         f"Only safe HTTP methods are allowed ({', '.join(names)}).")
+
+
 def _check_blacklisted_ip(pol, meta):
     cid = "blacklisted_ip"
     if not engine.enforced(pol, "VIOL_BLACKLISTED_IP"):
@@ -416,6 +441,7 @@ CHECKS = {
     "file_type_wildcard": _check_file_type_wildcard,
     "file_type_staging": _check_file_type_staging,
     "file_type_length_limits": _check_file_type_length_limits,
+    "methods": _check_methods,
     "blacklisted_ip": _check_blacklisted_ip,
     "geo_count": _check_geo_count,
 }

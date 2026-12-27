@@ -1012,7 +1012,7 @@ ALL_CHECKS = [
     check_parameters,
     check_headers,
     check_cookies,
-    check_methods,
+    # check_methods — migrated to analyzer_v2 (risky-methods check; replaces count + delete).
     check_response_codes,
     check_sensitive_parameters,
     check_trusted_ips,

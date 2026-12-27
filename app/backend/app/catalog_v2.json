@@ -218,5 +218,16 @@
     "txt": "One or more of the four file-type length violations (URL, query string, POST data, request) is enforced but has no actual length limit configured on any file type, so that violation can never trigger.",
     "risk": "Length limits cap oversized URLs, query strings, POST bodies and requests used for buffer-exhaustion, evasion and denial-of-service. If a length violation is enforced but no file type sets a limit for it, the enforcement is a no-op and oversized requests pass.",
     "remediation": "For each enforced length violation, set a reasonable limit (and enable its length check) on the relevant file types under Security > Policy > File Types, or disable the length violation if the limit is intentionally not used."
+  },
+  "methods": {
+    "label": "Allowed HTTP methods",
+    "violation": "VIOL_METHOD",
+    "violation_name": "Illegal method",
+    "section": "Methods",
+    "severity": "warning",
+    "score": 1.0,
+    "txt": "One or more risky HTTP methods (TRACE, TRACK, CONNECT, PUT, DELETE, PATCH) are in the allowed-methods list, exposing methods the application typically does not need.",
+    "risk": "TRACE/TRACK enable cross-site tracing (XST), CONNECT enables proxy/tunnel abuse, and PUT/DELETE/PATCH allow resource modification or upload if the back-end honors them. Allowing methods the application does not use widens the attack surface.",
+    "remediation": "Restrict the allowed-methods list to the methods the application actually uses (typically GET, HEAD, POST) under Security > Policy > Methods, keeping the Illegal Method (VIOL_METHOD) violation enforced."
   }
 }
