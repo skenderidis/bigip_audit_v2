@@ -205,9 +205,8 @@ def _check_evasions(pol, meta):
         return engine.result(meta, cid, "fail",
                              f"All {total} evasion-technique checks are disabled, so obfuscated "
                              "attacks are not detected.")
-    names = ", ".join((e.get("description") or "?") for e in disabled)
     return engine.result(meta, cid, "fail",
-                         f"{nd} of {total} evasion-technique checks are disabled ({names}).",
+                         f"{nd} of {total} evasion-technique checks are disabled.",
                          severity="warning", score=2)
 
 
@@ -231,9 +230,8 @@ def _check_http_compliance(pol, meta):
         return engine.result(meta, cid, "fail",
                              f"All {total} HTTP protocol compliance checks are disabled, so malformed "
                              "requests are not rejected.")
-    names = ", ".join((e.get("description") or "?") for e in disabled)
     return engine.result(meta, cid, "fail",
-                         f"{nd} of {total} HTTP protocol compliance checks are disabled ({names}).",
+                         f"{nd} of {total} HTTP protocol compliance checks are disabled.",
                          severity="warning", score=2)
 
 
