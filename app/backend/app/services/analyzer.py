@@ -655,32 +655,26 @@ def check_signature_overview(pol: dict, cat: dict) -> list[dict]:
 
 def check_urls(pol: dict, cat: dict) -> list[dict]:
     out: list[dict] = []
-    star_staging = star_sig_disabled = 0
-    staging = sig_disabled = overrides = 0
+    # url_staging / url_star_staging migrated to analyzer_v2 (url_staging check).
+    star_sig_disabled = 0
+    sig_disabled = overrides = 0
     for u in pol["urls"]:
         is_star = u.get("name") == "*"
-        if u.get("performStaging"):
-            if is_star: star_staging += 1
-            else:       staging += 1
         if u.get("attackSignaturesCheck") is False:
             if is_star: star_sig_disabled += 1
             else:       sig_disabled += 1
         if u.get("signatureOverrides"):
             overrides += 1
-    if star_staging:
-        _push(out, _emit(cat, "url_star_staging"))
     if star_sig_disabled:
         _push(out, _emit(cat, "url_star_sig_disabled"))
-    if staging:
-        _push(out, _emit(cat, "url_staging", f"({staging} URL(s))"))
     if sig_disabled:
         _push(out, _emit(cat, "url_sig_disabled", f"({sig_disabled} URL(s))"))
     if overrides:
         _push(out, _emit(cat, "url_sig_overrides", f"({overrides} URL(s))"))
     urls = pol["urls"]
-    if urls and not (star_staging or star_sig_disabled or staging or sig_disabled):
+    if urls and not (star_sig_disabled or sig_disabled):
         _push(out, _ok(cat, "url_sig_disabled",
-                       f"All {len(urls)} configured URL(s) enforce attack-signature checks and none are left in staging."))
+                       f"All {len(urls)} configured URL(s) enforce attack-signature checks."))
     return out
 
 

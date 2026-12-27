@@ -265,17 +265,32 @@ def _check_cookie_samesite(pol, meta):
                               lambda c: (c.get("insertSameSiteAttribute") or "none").lower() == "none", "SameSite")
 
 
-def _learn_note(mode, setting, noun):
-    """Surface the Policy-Builder learning mode and, when it is not 'Always',
-    recommend 'Always' for a comprehensive whitelist of URLs / file types."""
+def _learning_mode_check(pol, meta, cid, mode, setting, noun):
+    """Standalone Policy-Builder learning-mode suggestion: report the mode and,
+    when it is not 'Always', recommend 'Always' for a comprehensive whitelist."""
     if not mode:
-        return ""
+        return engine.result(meta, cid, "na",
+                             f"Skipped — the '{setting}' setting is not configured on the policy.")
     pretty = str(mode).capitalize()
-    note = f" '{setting}' is set to '{pretty}'."
-    if str(mode).strip().lower() != "always":
-        note += (f" For a whitelist of {noun}s, set '{setting}' to 'Always' so every legitimate "
-                 f"{noun} is learned into the allow-list.")
-    return note
+    if str(mode).strip().lower() == "always":
+        return engine.result(meta, cid, "pass",
+                             f"'{setting}' is set to 'Always', so every new {noun} is learned into the "
+                             "allow-list.")
+    return engine.result(meta, cid, "fail",
+                         f"'{setting}' is set to '{pretty}'. For a whitelist of {noun}s, set it to "
+                         f"'Always' so every legitimate {noun} is learned into the allow-list.")
+
+
+def _check_url_learning(pol, meta):
+    return _learning_mode_check(pol, meta, "url_learning",
+                                (pol.get("policyBuilderUrl") or {}).get("learnExplicitUrls"),
+                                "Learn New HTTP URLs", "URL")
+
+
+def _check_file_type_learning(pol, meta):
+    return _learning_mode_check(pol, meta, "file_type_learning",
+                                (pol.get("policyBuilderFiletype") or {}).get("learnExplicitFiletypes"),
+                                "Learn New File Types", "file type")
 
 
 def _check_file_type_wildcard(pol, meta):
@@ -295,11 +310,9 @@ def _check_file_type_wildcard(pol, meta):
     disallowed = [f for f in ft if (f.get("type") or "").lower() == "disallowed" or f.get("allowed") is False]
     allowed = [f for f in ft if f.get("name") != "*" and f not in disallowed]
     nd = len(disallowed)
-    note = _learn_note((pol.get("policyBuilderFiletype") or {}).get("learnExplicitFiletypes"),
-                       "Learn New File Types", "file type")
 
     def R(state, msg, **kw):
-        return engine.result(meta, cid, state, msg + note, **kw)
+        return engine.result(meta, cid, state, msg, **kw)
 
     if wildcard:
         if nd:
@@ -385,11 +398,9 @@ def _check_url_wildcard(pol, meta):
                   or u.get("isAllowed") is False or u.get("allowed") is False]
     allowed = [u for u in urls if u.get("name") != "*" and u not in disallowed]
     nd = len(disallowed)
-    note = _learn_note((pol.get("policyBuilderUrl") or {}).get("learnExplicitUrls"),
-                       "Learn New HTTP URLs", "URL")
 
     def R(state, msg, **kw):
-        return engine.result(meta, cid, state, msg + note, **kw)
+        return engine.result(meta, cid, state, msg, **kw)
 
     if wildcard:
         if nd:
@@ -418,6 +429,27 @@ def _check_url_wildcard(pol, meta):
     return R("fail",
              "The Illegal URL violation is enforced, but no URLs are defined.",
              severity="warning", score=1)
+
+
+def _check_url_staging(pol, meta):
+    """Consolidated url_staging + url_star_staging: staged URLs suppress their
+    checks; a staged wildcard (*) escalates to error (whole-site)."""
+    cid = "url_staging"
+    urls = pol.get("urls") or []
+    if not urls:
+        return engine.result(meta, cid, "na", "Skipped — no URLs are defined on the policy.")
+    staged = [u for u in urls if u.get("performStaging")]
+    if not staged:
+        return engine.result(meta, cid, "pass",
+                             f"No URLs are in staging; all {len(urls)} are actively enforced.")
+    if any(u.get("name") == "*" for u in staged):
+        return engine.result(meta, cid, "fail",
+                             f"The wildcard (*) URL is in staging, so checks for every URL it matches are "
+                             f"not enforced ({len(staged)} URL(s) staged in total).",
+                             severity="error", score=8)
+    return engine.result(meta, cid, "fail",
+                         f"{len(staged)} of {len(urls)} URL(s) are in staging, so their checks are not "
+                         "yet enforced.")
 
 
 def _check_file_type_staging(pol, meta):
@@ -508,7 +540,10 @@ CHECKS = {
     "securedOverHttpsConnection": _check_cookie_secure,
     "insertSameSiteAttribute": _check_cookie_samesite,
     "url_wildcard": _check_url_wildcard,
+    "url_staging": _check_url_staging,
+    "url_learning": _check_url_learning,
     "file_type_wildcard": _check_file_type_wildcard,
+    "file_type_learning": _check_file_type_learning,
     "file_type_staging": _check_file_type_staging,
     "file_type_length_limits": _check_file_type_length_limits,
     "methods": _check_methods,

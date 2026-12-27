@@ -240,5 +240,38 @@
     "txt": "The strongest posture is an allow-list of the specific URLs the application exposes. A wildcard (*) URL weakens this: with a disallowed list it becomes a block-list (only named URLs are blocked), and with nothing else it accepts every URL.",
     "risk": "A wildcard URL accepts any path, so an allow-list is not enforced. A block-list-only approach blocks a few known-bad URLs but still lets an attacker reach any path that was not explicitly listed (e.g. hidden admin or debug endpoints).",
     "remediation": "Define the specific URLs the application exposes as an allow-list under Security > Policy > URLs and remove the wildcard (*), keeping the Illegal URL (VIOL_URL) violation enforced."
+  },
+  "url_staging": {
+    "label": "URLs in staging",
+    "violation": null,
+    "violation_name": "",
+    "section": "URLs",
+    "severity": "warning",
+    "score": 3.0,
+    "txt": "One or more URLs are in staging, so their checks (attack signatures, metacharacters, length) are logged but not enforced. If the wildcard (*) URL is staged, enforcement is effectively off for every URL it matches.",
+    "risk": "While a URL is staged, violations on it are logged but not blocked, so attacks delivered to that URL pass through. A staged wildcard (*) URL suspends enforcement for every URL that matches it — effectively the whole site.",
+    "remediation": "Once learning is complete, take the staged URLs (especially the wildcard *) out of staging under Security > Policy > URLs so their checks are enforced."
+  },
+  "url_learning": {
+    "label": "Learn New HTTP URLs",
+    "violation": null,
+    "violation_name": "",
+    "section": "URLs",
+    "severity": "info",
+    "score": 0.0,
+    "txt": "The 'Learn New HTTP URLs' Policy-Builder setting controls how new URLs are added to the policy. 'Always' adds every URL the application serves, which is what builds a complete allow-list; 'Selective', 'Compact' or 'Never' add only some or none.",
+    "risk": "If you are whitelisting URLs but learning is not set to 'Always', legitimate URLs may never be added to the allow-list, leading to false positives or an incomplete policy.",
+    "remediation": "If the goal is a URL allow-list, set 'Learn New HTTP URLs' to 'Always' under Security > Policy Building > Learning and Blocking so every legitimate URL is captured."
+  },
+  "file_type_learning": {
+    "label": "Learn New File Types",
+    "violation": null,
+    "violation_name": "",
+    "section": "File Types",
+    "severity": "info",
+    "score": 0.0,
+    "txt": "The 'Learn New File Types' Policy-Builder setting controls how new file types are added to the policy. 'Always' adds every extension the application serves, which is what builds a complete allow-list; 'Selective', 'Compact' or 'Never' add only some or none.",
+    "risk": "If you are whitelisting file types but learning is not set to 'Always', legitimate extensions may never be added to the allow-list, leading to false positives or an incomplete policy.",
+    "remediation": "If the goal is a file-type allow-list, set 'Learn New File Types' to 'Always' under Security > Policy Building > Learning and Blocking so every legitimate extension is captured."
   }
 }
