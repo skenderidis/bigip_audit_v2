@@ -241,6 +241,28 @@
     "risk": "Without Brute Force protection (or with it enabled but no login pages to watch), attackers can make unlimited automated login attempts, enabling password-guessing and credential-stuffing against user accounts.",
     "remediation": "Enable Brute Force protection and define the application's login page(s) under Security > Policy > Brute Force Attack Preventions / Login Pages, so repeated login attempts are detected and mitigated."
   },
+  "violation_rating_threat": {
+    "label": "Violation Rating Threat detected",
+    "violation": "VIOL_RATING_THREAT_DETECTED",
+    "violation_name": "Violation Rating Threat detected",
+    "section": "Violation Rating",
+    "severity": "warning",
+    "score": 3.0,
+    "txt": "The Violation Rating Threat detected (VIOL_RATING_THREAT_DETECTED) violation is active but not set to Block, so requests the system scores as a threat (violation rating 4-5) are detected but still allowed through.",
+    "risk": "Violation rating 4-5 means the request is very likely a real attack with low false-positive risk. If the violation only alarms, those high-confidence attacks are not blocked.",
+    "remediation": "Set the Violation Rating Threat detected (VIOL_RATING_THREAT_DETECTED) violation to Block under Security > Policy Building > Blocking, so high-confidence attacks are mitigated."
+  },
+  "violation_rating_need_examination": {
+    "label": "Violation Rating Need Examination detected",
+    "violation": "VIOL_RATING_NEED_EXAMINATION_DETECTED",
+    "violation_name": "Violation Rating Need Examination detected",
+    "section": "Violation Rating",
+    "severity": "warning",
+    "score": 1.0,
+    "txt": "The Violation Rating Need Examination detected (VIOL_RATING_NEED_EXAMINATION_DETECTED) violation is active but not set to Block, so requests the system scores as borderline (violation rating 3) are detected but still allowed through.",
+    "risk": "Violation rating 3 means the request is suspicious but ambiguous. Blocking it strengthens the posture against evasive attacks, at the cost of a higher chance of false positives than the Threat rating; leaving it alarm-only lets borderline-malicious requests pass.",
+    "remediation": "If the application can tolerate the false-positive risk, set the Violation Rating Need Examination detected (VIOL_RATING_NEED_EXAMINATION_DETECTED) violation to Block under Security > Policy Building > Blocking; otherwise monitor it and tune before enforcing."
+  },
   "illegal_host_name": {
     "label": "Illegal host name",
     "violation": "VIOL_HOSTNAME",

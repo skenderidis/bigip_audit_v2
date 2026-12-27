@@ -194,6 +194,8 @@ _VIOL_NAMES = {
     "VIOL_LOGIN_URL_BYPASSED": "Login URL bypassed",
     "VIOL_LOGIN_URL_EXPIRED": "Login URL expired",
     "VIOL_HOSTNAME_MISMATCH": "Host name mismatch",
+    "VIOL_RATING_THREAT_DETECTED": "Violation Rating Threat detected",
+    "VIOL_RATING_NEED_EXAMINATION_DETECTED": "Violation Rating Need Examination detected",
 }
 
 # Which BIG-IP violation each control concerns. Controls NOT in this map are

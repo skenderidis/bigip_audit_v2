@@ -83,6 +83,17 @@ def _check_failed_to_convert_character(pol, meta):
                           "VIOL_ENCODING", "Failed to convert character")
 
 
+def _check_violation_rating_threat(pol, meta):
+    return _blocking_gate(pol, meta, "violation_rating_threat",
+                          "VIOL_RATING_THREAT_DETECTED", "Violation Rating Threat detected")
+
+
+def _check_violation_rating_need_examination(pol, meta):
+    return _blocking_gate(pol, meta, "violation_rating_need_examination",
+                          "VIOL_RATING_NEED_EXAMINATION_DETECTED",
+                          "Violation Rating Need Examination detected")
+
+
 def _check_csrf_authentication_expired(pol, meta):
     cid = "csrf_authentication_expired"
     csrf = pol["csrf"]
@@ -637,6 +648,8 @@ CHECKS = {
     "csrf_unconfigured": _check_csrf,
     "csrf_default_config": _check_csrf_default_config,
     "cookie_rfc_compliant": _check_cookie_rfc_compliant,
+    "violation_rating_threat": _check_violation_rating_threat,
+    "violation_rating_need_examination": _check_violation_rating_need_examination,
     "asm_cookie_modified": _check_asm_cookie_modified,
     "failed_to_convert_character": _check_failed_to_convert_character,
     "csrf_authentication_expired": _check_csrf_authentication_expired,
