@@ -265,6 +265,19 @@ def _check_cookie_samesite(pol, meta):
                               lambda c: (c.get("insertSameSiteAttribute") or "none").lower() == "none", "SameSite")
 
 
+def _learn_note(mode, setting, noun):
+    """Surface the Policy-Builder learning mode and, when it is not 'Always',
+    recommend 'Always' for a comprehensive whitelist of URLs / file types."""
+    if not mode:
+        return ""
+    pretty = str(mode).capitalize()
+    note = f" '{setting}' is set to '{pretty}'."
+    if str(mode).strip().lower() != "always":
+        note += (f" For a whitelist of {noun}s, set '{setting}' to 'Always' so every legitimate "
+                 f"{noun} is learned into the allow-list.")
+    return note
+
+
 def _check_file_type_wildcard(pol, meta):
     """Merged: file_type_star (wildcard present) + file_type_non_wildcard (no allow-list).
 
@@ -282,36 +295,40 @@ def _check_file_type_wildcard(pol, meta):
     disallowed = [f for f in ft if (f.get("type") or "").lower() == "disallowed" or f.get("allowed") is False]
     allowed = [f for f in ft if f.get("name") != "*" and f not in disallowed]
     nd = len(disallowed)
+    note = _learn_note((pol.get("policyBuilderFiletype") or {}).get("learnExplicitFiletypes"),
+                       "Learn New File Types", "file type")
+
+    def R(state, msg, **kw):
+        return engine.result(meta, cid, state, msg + note, **kw)
 
     if wildcard:
         if nd:
-            return engine.result(meta, cid, "fail",
-                                 f"No file-type allow-list is in place: a wildcard (*) accepts every "
-                                 f"extension, so the policy blocks only the {nd} explicitly disallowed "
-                                 f"file type(s). Any other extension is still accepted.",
-                                 severity="warning", score=2)
+            return R("fail",
+                     f"No file-type allow-list is in place: a wildcard (*) accepts every extension, so "
+                     f"the policy blocks only the {nd} explicitly disallowed file type(s). Any other "
+                     "extension is still accepted.",
+                     severity="warning", score=2)
         if allowed:
-            return engine.result(meta, cid, "fail",
-                                 f"A wildcard (*) file type accepts every extension, so the {len(allowed)} "
-                                 "explicit file type(s) defined are not enforced as an allow-list — any "
-                                 "extension is still accepted. Remove the wildcard to enforce the explicit list.")
-        return engine.result(meta, cid, "fail",
-                             "A wildcard (*) file type accepts every extension and no file types are "
-                             "restricted, so file-type enforcement is effectively off.")
+            return R("fail",
+                     f"A wildcard (*) file type accepts every extension, so the {len(allowed)} explicit "
+                     "file type(s) defined are not enforced as an allow-list — any extension is still "
+                     "accepted. Remove the wildcard to enforce the explicit list.")
+        return R("fail",
+                 "A wildcard (*) file type accepts every extension and no file types are restricted, so "
+                 "file-type enforcement is effectively off.")
     if allowed:
         extra = f" ({nd} extension(s) explicitly disallowed)" if nd else ""
-        return engine.result(meta, cid, "pass",
-                             f"{len(allowed)} file type(s) are explicitly allowed with no wildcard, so "
-                             f"only known extensions are accepted{extra}.")
+        return R("pass",
+                 f"{len(allowed)} file type(s) are explicitly allowed with no wildcard, so only known "
+                 f"extensions are accepted{extra}.")
     if nd:
-        return engine.result(meta, cid, "fail",
-                             f"No file-type allow-list and no wildcard are defined — only {nd} disallowed "
-                             "file type(s) are listed, an unusual configuration that leaves extension "
-                             "handling ambiguous.",
-                             severity="warning", score=2)
-    return engine.result(meta, cid, "fail",
-                         "The Illegal File Type violation is enforced, but no file types are defined.",
-                         severity="warning", score=1)
+        return R("fail",
+                 f"No file-type allow-list and no wildcard are defined — only {nd} disallowed file "
+                 "type(s) are listed, an unusual configuration that leaves extension handling ambiguous.",
+                 severity="warning", score=2)
+    return R("fail",
+             "The Illegal File Type violation is enforced, but no file types are defined.",
+             severity="warning", score=1)
 
 
 _FT_LENGTH_DIMS = [
@@ -368,35 +385,39 @@ def _check_url_wildcard(pol, meta):
                   or u.get("isAllowed") is False or u.get("allowed") is False]
     allowed = [u for u in urls if u.get("name") != "*" and u not in disallowed]
     nd = len(disallowed)
+    note = _learn_note((pol.get("policyBuilderUrl") or {}).get("learnExplicitUrls"),
+                       "Learn New HTTP URLs", "URL")
+
+    def R(state, msg, **kw):
+        return engine.result(meta, cid, state, msg + note, **kw)
 
     if wildcard:
         if nd:
-            return engine.result(meta, cid, "fail",
-                                 f"No URL allow-list is in place: a wildcard (*) accepts every URL, so the "
-                                 f"policy blocks only the {nd} explicitly disallowed URL(s). Any other URL "
-                                 "is still accepted.",
-                                 severity="warning", score=2)
+            return R("fail",
+                     f"No URL allow-list is in place: a wildcard (*) accepts every URL, so the policy "
+                     f"blocks only the {nd} explicitly disallowed URL(s). Any other URL is still accepted.",
+                     severity="warning", score=2)
         if allowed:
-            return engine.result(meta, cid, "fail",
-                                 f"A wildcard (*) URL accepts every path, so the {len(allowed)} explicit "
-                                 "URL(s) defined are not enforced as an allow-list — any URL is still "
-                                 "accepted. Remove the wildcard to enforce the explicit URL list.")
-        return engine.result(meta, cid, "fail",
-                             "A wildcard (*) URL accepts every path and no URLs are restricted, so "
-                             "URL-level enforcement is effectively off.")
+            return R("fail",
+                     f"A wildcard (*) URL accepts every path, so the {len(allowed)} explicit URL(s) "
+                     "defined are not enforced as an allow-list — any URL is still accepted. Remove the "
+                     "wildcard to enforce the explicit URL list.")
+        return R("fail",
+                 "A wildcard (*) URL accepts every path and no URLs are restricted, so URL-level "
+                 "enforcement is effectively off.")
     if allowed:
         extra = f" ({nd} URL(s) explicitly disallowed)" if nd else ""
-        return engine.result(meta, cid, "pass",
-                             f"{len(allowed)} URL(s) are explicitly allowed with no wildcard, so only "
-                             f"known URLs are accepted{extra}.")
+        return R("pass",
+                 f"{len(allowed)} URL(s) are explicitly allowed with no wildcard, so only known URLs "
+                 f"are accepted{extra}.")
     if nd:
-        return engine.result(meta, cid, "fail",
-                             f"No URL allow-list and no wildcard are defined — only {nd} disallowed URL(s) "
-                             "are listed, an unusual configuration that leaves URL handling ambiguous.",
-                             severity="warning", score=2)
-    return engine.result(meta, cid, "fail",
-                         "The Illegal URL violation is enforced, but no URLs are defined.",
-                         severity="warning", score=1)
+        return R("fail",
+                 f"No URL allow-list and no wildcard are defined — only {nd} disallowed URL(s) are "
+                 "listed, an unusual configuration that leaves URL handling ambiguous.",
+                 severity="warning", score=2)
+    return R("fail",
+             "The Illegal URL violation is enforced, but no URLs are defined.",
+             severity="warning", score=1)
 
 
 def _check_file_type_staging(pol, meta):
