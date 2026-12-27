@@ -14,6 +14,7 @@ from app.models.user import User
 from app.models.audit_policy import AuditPolicy
 from app.schemas.audit_policy import AuditPolicyOut, AuditPolicyDetail
 from app.services import analyzer
+from app.services import policy_xml
 from app.services import config_summary
 from app.services import owasp
 from app.services import ref_store
@@ -66,13 +67,20 @@ async def upload_policy(
     user: User = Depends(get_current_user),
 ):
     raw = await file.read()
-    try:
-        doc = json.loads(raw)
-    except (json.JSONDecodeError, UnicodeDecodeError):
-        raise HTTPException(status_code=400, detail="File is not valid JSON")
+    is_xml = (file.filename or "").lower().endswith(".xml") or raw.lstrip()[:5].lower() == b"<?xml"
+    if is_xml:
+        try:
+            doc = policy_xml.xml_to_policy(raw)
+        except Exception as e:
+            raise HTTPException(status_code=400, detail=f"Could not parse ASM policy XML: {e}")
+    else:
+        try:
+            doc = json.loads(raw)
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            raise HTTPException(status_code=400, detail="File is not valid JSON or XML")
     pol = _unwrap(doc)
     if not pol:
-        raise HTTPException(status_code=400, detail="JSON does not contain a policy object")
+        raise HTTPException(status_code=400, detail="File does not contain a policy object")
 
     name = pol.get("name") or (file.filename or "uploaded-policy").rsplit(".", 1)[0]
     row = AuditPolicy(

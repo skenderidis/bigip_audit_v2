@@ -47,7 +47,7 @@
     "label": "Failed to convert character",
     "violation": "VIOL_ENCODING",
     "violation_name": "Failed to convert character",
-    "section": "Blocking Settings",
+    "section": "General",
     "severity": "warning",
     "score": 2.0,
     "txt": "The Failed to convert character (VIOL_ENCODING) violation is active but not set to Block, so requests with characters that cannot be decoded in the policy's character set are detected but still allowed through.",
