@@ -252,6 +252,39 @@ def _redirection(root):
     return {"redirectionProtectionEnabled": _b(_txt(r, "enabled", "false"))}
 
 
+def _brute_force(root):
+    """Map <brute_force>. The element is present even when disabled, so the real
+    signal is <flg_enabled>. Returns a one-item declarative list (or [] if the
+    element is absent entirely)."""
+    bf = root.find("brute_force")
+    if bf is None:
+        return []
+    return [{
+        "enabled": _b(_txt(bf, "flg_enabled", "false")),
+        "maximumLoginAttempts": _i(_txt(bf, "maximum_login_attempts")),
+        "measurementPeriod": _i(_txt(bf, "measurement_period")),
+        "detectCredentialStuffing": _b(_txt(bf, "detect_credentials_stuffing_attack", "false")),
+        "detectDistributedBruteForce": _b(_txt(bf, "detect_distributed_brute_force_attack", "false")),
+        "detectSameUser": _b(_txt(bf, "detect_login_attempts_from_the_same_user", "false")),
+        "detectSameIp": _b(_txt(bf, "detect_login_attempts_from_the_same_ip", "false")),
+        "detectSameDevice": _b(_txt(bf, "identify_device", "false")),
+        "leakedCredentialsDetection": _b(_txt(bf, "leaked_credentials_detection", "false")),
+    }]
+
+
+def _login_pages(root):
+    lp = root.find("login_pages")
+    if lp is None:
+        return []
+    out = []
+    for e in lp.findall("login_page"):
+        out.append({
+            "name": e.get("name") or _txt(e, "name") or _txt(e, "url"),
+            "url": _txt(e, "url") or _txt(e, "target_pattern"),
+        })
+    return out
+
+
 def _urls(root):
     p = root.find("urls")
     if p is None:
@@ -469,6 +502,8 @@ def xml_to_policy(xml_bytes: bytes) -> dict:
         "antivirus": _antivirus(root),
         "ip-intelligence": _ip_intelligence(root),
         "redirection-protection": _redirection(root),
+        "brute-force-attack-preventions": _brute_force(root),
+        "login-pages": _login_pages(root),
         "methods": _methods(root),
         "urls": _urls(root),
         "parameters": _parameters(root),

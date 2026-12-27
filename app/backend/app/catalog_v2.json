@@ -230,6 +230,17 @@
     "risk": "TRACE/TRACK enable cross-site tracing (XST), CONNECT enables proxy/tunnel abuse, and PUT/DELETE/PATCH allow resource modification or upload if the back-end honors them. Allowing methods the application does not use widens the attack surface.",
     "remediation": "Restrict the allowed-methods list to the methods the application actually uses (typically GET, HEAD, POST) under Security > Policy > Methods, keeping the Illegal Method (VIOL_METHOD) violation enforced."
   },
+  "brute_force": {
+    "label": "Brute Force protection",
+    "violation": "VIOL_BRUTE_FORCE",
+    "violation_name": "Brute Force: Maximum login attempts are exceeded",
+    "section": "Brute Force",
+    "severity": "warning",
+    "score": 3.0,
+    "txt": "Brute Force protection limits repeated failed logins and detects credential-stuffing and distributed password-guessing against the application's login pages. It requires login pages to be defined, since it watches the configured login URL and credential parameters.",
+    "risk": "Without Brute Force protection (or with it enabled but no login pages to watch), attackers can make unlimited automated login attempts, enabling password-guessing and credential-stuffing against user accounts.",
+    "remediation": "Enable Brute Force protection and define the application's login page(s) under Security > Policy > Brute Force Attack Preventions / Login Pages, so repeated login attempts are detected and mitigated."
+  },
   "url_wildcard": {
     "label": "URL enforcement",
     "violation": "VIOL_URL",

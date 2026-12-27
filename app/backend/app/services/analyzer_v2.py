@@ -431,6 +431,37 @@ def _check_url_wildcard(pol, meta):
              severity="warning", score=1)
 
 
+def _check_brute_force(pol, meta):
+    """Consolidated brute_force + brute_force_login. Uses the enabled flag (from
+    <flg_enabled> on XML; presence on declarative JSON) and the login pages it
+    needs to function."""
+    cid = "brute_force"
+    brute = pol.get("brute") or []
+    login = pol.get("loginPages") or []
+    entry = brute[0] if (brute and isinstance(brute[0], dict)) else {}
+    enabled = bool(brute) and entry.get("enabled", True)
+    if not enabled:
+        return engine.result(meta, cid, "fail",
+                             "Brute Force protection is disabled, so repeated login attempts are not "
+                             "limited — credential-stuffing and password-guessing attacks are neither "
+                             "detected nor slowed.",
+                             severity="warning", score=3)
+    if not login:
+        return engine.result(meta, cid, "fail",
+                             "Brute Force protection is enabled, but no login pages are defined for it to "
+                             "protect, so it has no login URL/credentials to watch and will not trigger.",
+                             severity="warning", score=2)
+    dets = []
+    if entry.get("detectCredentialStuffing"): dets.append("credential stuffing")
+    if entry.get("detectDistributedBruteForce"): dets.append("distributed brute force")
+    if entry.get("detectSameUser"): dets.append("per-user")
+    if entry.get("detectSameIp"): dets.append("per-source-IP")
+    extra = f" Active detection: {', '.join(dets)}." if dets else ""
+    return engine.result(meta, cid, "pass",
+                         f"Brute Force protection is enabled and configured against {len(login)} login "
+                         f"page(s).{extra}")
+
+
 def _check_url_staging(pol, meta):
     """Consolidated url_staging + url_star_staging: staged URLs suppress their
     checks; a staged wildcard (*) escalates to error (whole-site)."""
@@ -539,6 +570,7 @@ CHECKS = {
     "accessibleOnlyThroughTheHttpProtocol": _check_cookie_httponly,
     "securedOverHttpsConnection": _check_cookie_secure,
     "insertSameSiteAttribute": _check_cookie_samesite,
+    "brute_force": _check_brute_force,
     "url_wildcard": _check_url_wildcard,
     "url_staging": _check_url_staging,
     "url_learning": _check_url_learning,

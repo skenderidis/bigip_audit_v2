@@ -359,14 +359,7 @@ def check_overview(pol: dict, cat: dict) -> list[dict]:
         _push(out, _ok(cat, "caseInsensitive",
                        "Policy is case-sensitive, so URLs and parameters are matched exactly."))
 
-    brute = pol["brute"]
-    if not brute:
-        _push(out, _emit(cat, "brute_force"))
-    elif not pol["loginPages"]:
-        _push(out, _emit(cat, "brute_force_login"))
-    else:
-        _push(out, _ok(cat, "brute_force",
-                       f"Brute-force protection is configured against {len(pol['loginPages'])} login page(s)."))
+    # brute_force / brute_force_login migrated to analyzer_v2 (brute_force check).
 
     # Antivirus/ICAP only matters if the Virus violation is enforced.
     if _violation_enforced(pol, "VIOL_VIRUS"):
