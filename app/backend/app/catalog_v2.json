@@ -246,8 +246,8 @@
     "violation": null,
     "violation_name": "",
     "section": "URLs",
-    "severity": "warning",
-    "score": 3.0,
+    "severity": "error",
+    "score": 5.0,
     "txt": "One or more URLs are in staging, so their checks (attack signatures, metacharacters, length) are logged but not enforced. If the wildcard (*) URL is staged, enforcement is effectively off for every URL it matches.",
     "risk": "While a URL is staged, violations on it are logged but not blocked, so attacks delivered to that URL pass through. A staged wildcard (*) URL suspends enforcement for every URL that matches it — effectively the whole site.",
     "remediation": "Once learning is complete, take the staged URLs (especially the wildcard *) out of staging under Security > Policy > URLs so their checks are enforced."
