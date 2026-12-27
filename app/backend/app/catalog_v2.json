@@ -241,6 +241,17 @@
     "risk": "Without Brute Force protection (or with it enabled but no login pages to watch), attackers can make unlimited automated login attempts, enabling password-guessing and credential-stuffing against user accounts.",
     "remediation": "Enable Brute Force protection and define the application's login page(s) under Security > Policy > Brute Force Attack Preventions / Login Pages, so repeated login attempts are detected and mitigated."
   },
+  "modified_domain_cookie": {
+    "label": "Modified domain cookie(s)",
+    "violation": "VIOL_MODIFIED_DOMAIN_COOKIE",
+    "violation_name": "Modified domain cookie(s)",
+    "section": "Cookies",
+    "severity": "warning",
+    "score": 2.0,
+    "txt": "The Modified domain cookie(s) (VIOL_MODIFIED_DOMAIN_COOKIE) violation is active but not set to Block, so client-modified enforced domain cookies are detected but still allowed through.",
+    "risk": "Domain cookies the policy enforces are not expected to change on the client side. A modified value signals tampering or a session-manipulation attempt. If the violation only alarms, the tampered cookie is still accepted.",
+    "remediation": "Set the Modified domain cookie(s) (VIOL_MODIFIED_DOMAIN_COOKIE) violation to Block under Security > Policy Building > Blocking, so tampered enforced cookies are rejected."
+  },
   "violation_rating_threat": {
     "label": "Violation Rating Threat detected",
     "violation": "VIOL_RATING_THREAT_DETECTED",

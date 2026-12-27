@@ -83,6 +83,11 @@ def _check_failed_to_convert_character(pol, meta):
                           "VIOL_ENCODING", "Failed to convert character")
 
 
+def _check_modified_domain_cookie(pol, meta):
+    return _blocking_gate(pol, meta, "modified_domain_cookie",
+                          "VIOL_MODIFIED_DOMAIN_COOKIE", "Modified domain cookie(s)")
+
+
 def _check_violation_rating_threat(pol, meta):
     return _blocking_gate(pol, meta, "violation_rating_threat",
                           "VIOL_RATING_THREAT_DETECTED", "Violation Rating Threat detected")
@@ -651,6 +656,7 @@ CHECKS = {
     "violation_rating_threat": _check_violation_rating_threat,
     "violation_rating_need_examination": _check_violation_rating_need_examination,
     "asm_cookie_modified": _check_asm_cookie_modified,
+    "modified_domain_cookie": _check_modified_domain_cookie,
     "failed_to_convert_character": _check_failed_to_convert_character,
     "csrf_authentication_expired": _check_csrf_authentication_expired,
     "maximumCookieHeaderLength": _check_cookie_header_length,
