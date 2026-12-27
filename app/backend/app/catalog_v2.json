@@ -141,5 +141,38 @@
     "txt": "One or more HTTP protocol compliance sub-checks (bad host header, several Content-Length headers, chunked+Content-Length, CRLF, null in request, etc.) are disabled, so malformed or smuggling-style requests are not rejected.",
     "risk": "HTTP protocol compliance checks catch malformed requests used for request smuggling, response splitting and parser-confusion attacks. Disabled sub-checks let those malformed requests through to the back-end.",
     "remediation": "Enable all HTTP protocol compliance checks under Security > Policy > Blocking > HTTP Protocol Compliance, and keep the HTTP protocol compliance failed (VIOL_HTTP_PROTOCOL) violation enforced."
+  },
+  "accessibleOnlyThroughTheHttpProtocol": {
+    "label": "Cookie HttpOnly attribute",
+    "violation": null,
+    "violation_name": "",
+    "section": "Cookies",
+    "severity": "info",
+    "score": 0.0,
+    "txt": "The policy is not configured to add the HttpOnly attribute to one or more application cookies.",
+    "risk": "Cookies without HttpOnly can be read by client-side scripts, so a cross-site scripting (XSS) flaw can steal session cookies and hijack user sessions.",
+    "remediation": "Enable 'Insert HttpOnly attribute' for the relevant cookies under Security > Cookies so session cookies are not accessible to JavaScript."
+  },
+  "securedOverHttpsConnection": {
+    "label": "Cookie Secure attribute",
+    "violation": null,
+    "violation_name": "",
+    "section": "Cookies",
+    "severity": "info",
+    "score": 0.0,
+    "txt": "The policy is not configured to add the Secure attribute to one or more application cookies.",
+    "risk": "Cookies without the Secure attribute can be sent over plain HTTP, so a network attacker (or a downgrade to HTTP) can capture session cookies in cleartext.",
+    "remediation": "Enable 'Insert Secure attribute' for the relevant cookies under Security > Cookies so cookies are only sent over HTTPS."
+  },
+  "insertSameSiteAttribute": {
+    "label": "Cookie SameSite attribute",
+    "violation": null,
+    "violation_name": "",
+    "section": "Cookies",
+    "severity": "info",
+    "score": 0.0,
+    "txt": "The policy is not configured to add the SameSite attribute to one or more application cookies.",
+    "risk": "Cookies without SameSite are sent on cross-site requests, widening exposure to cross-site request forgery (CSRF) and some information-leak attacks.",
+    "remediation": "Set 'Insert SameSite attribute' (Strict or Lax) for the relevant cookies under Security > Cookies to limit cross-site cookie submission."
   }
 }

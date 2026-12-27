@@ -795,9 +795,9 @@ def check_cookies(pol: dict, cat: dict) -> list[dict]:
         _push(out, _na(cat, "enforced_cookies",
                        "the Modified ASM Cookie (VIOL_ASM_COOKIE_MODIFIED) violation is not enforced"))
 
+    # Cookie attribute checks (SameSite / Secure / HttpOnly) migrated to analyzer_v2.
     staging = sig_disabled = overrides = 0
     star_staging = star_sig_disabled = 0
-    same_site = secure = http_only = 0
     for c in cookies:
         is_star = c.get("name") == "*"
         if c.get("performStaging"):
@@ -808,12 +808,6 @@ def check_cookies(pol: dict, cat: dict) -> list[dict]:
             else:       sig_disabled += 1
         if c.get("signatureOverrides"):
             overrides += 1
-        if (c.get("insertSameSiteAttribute") or "none").lower() == "none":
-            same_site += 1
-        if c.get("securedOverHttpsConnection") is False:
-            secure += 1
-        if c.get("accessibleOnlyThroughTheHttpProtocol") is False:
-            http_only += 1
     if star_staging:
         _push(out, _emit(cat, "cookie_star_staging"))
     if star_sig_disabled:
@@ -824,18 +818,6 @@ def check_cookies(pol: dict, cat: dict) -> list[dict]:
         _push(out, _emit(cat, "cookie_sig_disabled", f"({sig_disabled} cookie(s))"))
     if overrides:
         _push(out, _emit(cat, "cookie_sig_overrides", f"({overrides} cookie(s))"))
-    if same_site:
-        _push(out, _emit(cat, "insertSameSiteAttribute", f"({same_site} cookie(s))"))
-    elif cookies:
-        _push(out, _ok(cat, "insertSameSiteAttribute", f"All {len(cookies)} cookie(s) set a SameSite attribute."))
-    if secure:
-        _push(out, _emit(cat, "securedOverHttpsConnection", f"({secure} cookie(s))"))
-    elif cookies:
-        _push(out, _ok(cat, "securedOverHttpsConnection", f"All {len(cookies)} cookie(s) are marked Secure (HTTPS only)."))
-    if http_only:
-        _push(out, _emit(cat, "accessibleOnlyThroughTheHttpProtocol", f"({http_only} cookie(s))"))
-    elif cookies:
-        _push(out, _ok(cat, "accessibleOnlyThroughTheHttpProtocol", f"All {len(cookies)} cookie(s) are marked HttpOnly."))
     if cookies and not (star_staging or star_sig_disabled or staging or sig_disabled):
         _push(out, _ok(cat, "cookie_sig_disabled",
                        f"All {len(cookies)} cookie(s) enforce attack-signature checks and none are left in staging."))

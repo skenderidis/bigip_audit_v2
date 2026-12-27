@@ -235,6 +235,34 @@ def _check_http_compliance(pol, meta):
                          severity="warning", score=2)
 
 
+def _cookie_attr_check(pol, meta, cid, missing_pred, label):
+    """Shared helper for per-cookie attribute checks (HttpOnly/Secure/SameSite)."""
+    cookies = pol.get("cookies") or []
+    if not cookies:
+        return engine.result(meta, cid, "na", "Skipped — no cookies are defined on the policy.")
+    total = len(cookies)
+    missing = sum(1 for c in cookies if missing_pred(c))
+    if missing:
+        return engine.result(meta, cid, "fail",
+                             f"{missing} of {total} cookie(s) do not set the {label} attribute.")
+    return engine.result(meta, cid, "pass", f"All {total} cookie(s) set the {label} attribute.")
+
+
+def _check_cookie_httponly(pol, meta):
+    return _cookie_attr_check(pol, meta, "accessibleOnlyThroughTheHttpProtocol",
+                              lambda c: c.get("accessibleOnlyThroughTheHttpProtocol") is False, "HttpOnly")
+
+
+def _check_cookie_secure(pol, meta):
+    return _cookie_attr_check(pol, meta, "securedOverHttpsConnection",
+                              lambda c: c.get("securedOverHttpsConnection") is False, "Secure")
+
+
+def _check_cookie_samesite(pol, meta):
+    return _cookie_attr_check(pol, meta, "insertSameSiteAttribute",
+                              lambda c: (c.get("insertSameSiteAttribute") or "none").lower() == "none", "SameSite")
+
+
 def _check_geo_count(pol, meta):
     cid = "geo_count"
     if not engine.enforced(pol, "VIOL_GEOLOCATION"):
@@ -264,5 +292,8 @@ CHECKS = {
     "data_guard": _check_data_guard,
     "evasions": _check_evasions,
     "http_compliance": _check_http_compliance,
+    "accessibleOnlyThroughTheHttpProtocol": _check_cookie_httponly,
+    "securedOverHttpsConnection": _check_cookie_secure,
+    "insertSameSiteAttribute": _check_cookie_samesite,
     "geo_count": _check_geo_count,
 }
