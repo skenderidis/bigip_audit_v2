@@ -20,5 +20,16 @@
     "txt": "CSRF Protection is enabled and enforced, but the CSRF URL list holds only the default configuration — a single '*' wildcard entry (verify-csrf-token, POST, requiredParameters=ignore). Relying on the out-of-the-box default is a misconfiguration.",
     "risk": "The default CSRF URL set applies one catch-all rule to every POST request, so endpoints that legitimately receive cross-site POSTs (APIs, callbacks, webhooks, SSO/OAuth redirects) are treated like protected forms. This produces false-positive CSRF violations and can block valid traffic.",
     "remediation": "Replace the default '*' wildcard entry with explicit CSRF URL rules that match only the URLs rendering CSRF-protected forms, and exclude the endpoints that must accept cross-site POST requests."
+  },
+  "asm_cookie_hijacking": {
+    "label": "ASM Cookie Hijacking",
+    "violation": "VIOL_ASM_COOKIE_MODIFIED",
+    "violation_name": "Modified ASM cookie",
+    "section": "Cookies",
+    "severity": "error",
+    "score": 4.0,
+    "txt": "The Modified ASM Cookie (VIOL_ASM_COOKIE_MODIFIED) violation is not set to Block, so ASM detects tampered/hijacked ASM cookies but still allows the request through.",
+    "risk": "ASM cookies are signed to detect tampering and session hijacking. If the violation only alarms (or is disabled), an attacker who forges or replays a modified ASM cookie is not blocked, enabling session hijacking and privilege escalation.",
+    "remediation": "Set the Modified ASM Cookie (VIOL_ASM_COOKIE_MODIFIED) violation to Block under Security > Policy Building > Blocking so hijacked or tampered ASM cookies are actively blocked."
   }
 }

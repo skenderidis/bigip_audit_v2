@@ -47,8 +47,17 @@ def _check_csrf_default_config(pol, meta):
                          f"(beyond the default '*' wildcard entry).")
 
 
+def _check_asm_cookie_hijacking(pol, meta):
+    cid = "asm_cookie_hijacking"
+    if engine.blocking(pol, "VIOL_ASM_COOKIE_MODIFIED"):
+        return engine.result(meta, cid, "pass",
+                             "The Modified ASM Cookie (VIOL_ASM_COOKIE_MODIFIED) violation is set to Block.")
+    return engine.result(meta, cid, "fail", meta.get("txt", ""))
+
+
 # Migrated checks: catalog id -> function(pol, meta) -> result
 CHECKS = {
     "csrf_unconfigured": _check_csrf,
     "csrf_default_config": _check_csrf_default_config,
+    "asm_cookie_hijacking": _check_asm_cookie_hijacking,
 }

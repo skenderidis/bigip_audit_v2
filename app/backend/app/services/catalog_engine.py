@@ -11,7 +11,7 @@ from pathlib import Path
 
 # Policy-parsing primitives reused from the legacy analyzer (framework-level,
 # not check logic). The only coupling to analyzer.py.
-from app.services.analyzer import _normalize, _violation_enforced
+from app.services.analyzer import _normalize, _violation_enforced, _violation_blocking
 
 _CATALOG_V2 = Path(__file__).resolve().parent.parent / "catalog_v2.json"
 
@@ -58,6 +58,11 @@ def normalize(raw: dict) -> dict:
 
 def enforced(pol: dict, *names: str) -> bool:
     return _violation_enforced(pol, *names)
+
+
+def blocking(pol: dict, name: str) -> bool:
+    """True only if the named violation is set to BLOCK (not merely alarming)."""
+    return _violation_blocking(pol, name)
 
 
 def result(meta: dict, cid: str, state: str, message: str) -> dict:
