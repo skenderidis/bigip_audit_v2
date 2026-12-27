@@ -340,6 +340,83 @@
     "risk": "Malformed GraphQL can carry injection payloads or exploit parser discrepancies between the WAF and the back-end. If the violation only alarms, such requests are not blocked.",
     "remediation": "Set the Malformed GraphQL data (VIOL_GRAPHQL_MALFORMED) violation to Block under Security > Policy Building > Blocking."
   },
+  "json_schema": {
+    "label": "JSON data does not comply with JSON schema",
+    "violation": "VIOL_JSON_SCHEMA",
+    "violation_name": "JSON data does not comply with JSON schema",
+    "section": "Content Profiles",
+    "severity": "warning",
+    "score": 2.0,
+    "txt": "The JSON data does not comply with JSON schema (VIOL_JSON_SCHEMA) violation is active but not set to Block, so JSON payloads that violate the attached JSON schema are detected but still allowed through.",
+    "risk": "A JSON schema defines the exact structure a request may contain; a payload that breaks it is unexpected input and a common injection vector. If the violation only alarms, such payloads reach the application.",
+    "remediation": "Set the JSON data does not comply with JSON schema (VIOL_JSON_SCHEMA) violation to Block under Security > Policy Building > Blocking, and attach JSON schemas to the relevant content profiles."
+  },
+  "json_format": {
+    "label": "JSON data does not comply with format settings",
+    "violation": "VIOL_JSON_FORMAT",
+    "violation_name": "JSON data does not comply with format settings",
+    "section": "Content Profiles",
+    "severity": "warning",
+    "score": 2.0,
+    "txt": "The JSON data does not comply with format settings (VIOL_JSON_FORMAT) violation is active but not set to Block, so JSON that exceeds the profile's structural limits (depth, array/value/string lengths) is detected but still allowed through.",
+    "risk": "Oversized or deeply nested JSON can be used for denial-of-service (parser exhaustion) or to slip payloads past limits. If the violation only alarms, such requests are not blocked.",
+    "remediation": "Set the JSON data does not comply with format settings (VIOL_JSON_FORMAT) violation to Block under Security > Policy Building > Blocking, and tune the JSON profile's format limits."
+  },
+  "xml_format": {
+    "label": "XML data does not comply with format settings",
+    "violation": "VIOL_XML_FORMAT",
+    "violation_name": "XML data does not comply with format settings",
+    "section": "Content Profiles",
+    "severity": "warning",
+    "score": 2.0,
+    "txt": "The XML data does not comply with format settings (VIOL_XML_FORMAT) violation is active but not set to Block, so XML that breaks the profile's structural limits (document depth, element/attribute counts, entity expansion) is detected but still allowed through.",
+    "risk": "Oversized, deeply nested or entity-heavy XML enables denial-of-service (billion-laughs) and parser-confusion attacks. If the violation only alarms, such requests are not blocked.",
+    "remediation": "Set the XML data does not comply with format settings (VIOL_XML_FORMAT) violation to Block under Security > Policy Building > Blocking, and tune the XML profile's format limits."
+  },
+  "xml_schema": {
+    "label": "XML data does not comply with schema or WSDL document",
+    "violation": "VIOL_XML_SCHEMA",
+    "violation_name": "XML data does not comply with schema or WSDL document",
+    "section": "Content Profiles",
+    "severity": "warning",
+    "score": 2.0,
+    "txt": "The XML data does not comply with schema or WSDL document (VIOL_XML_SCHEMA) violation is active but not set to Block, so XML/SOAP payloads that violate the attached schema or WSDL are detected but still allowed through.",
+    "risk": "A schema or WSDL defines the exact structure a web service accepts; a non-compliant payload is unexpected input and a common injection vector against the service. If the violation only alarms, such payloads reach the back-end.",
+    "remediation": "Set the XML data does not comply with schema or WSDL document (VIOL_XML_SCHEMA) violation to Block under Security > Policy Building > Blocking, and attach schema/WSDL documents to the relevant content profiles."
+  },
+  "plaintext_format": {
+    "label": "Plain text data does not comply with format settings",
+    "violation": "VIOL_PLAINTEXT_FORMAT",
+    "violation_name": "Plain text data does not comply with format settings",
+    "section": "Content Profiles",
+    "severity": "warning",
+    "score": 2.0,
+    "txt": "The Plain text data does not comply with format settings (VIOL_PLAINTEXT_FORMAT) violation is active but not set to Block, so plain-text payloads that break the profile's limits (line length, line count) are detected but still allowed through.",
+    "risk": "Oversized plain-text bodies can be used for denial-of-service or to carry payloads past limits. If the violation only alarms, such requests are not blocked.",
+    "remediation": "Set the Plain text data does not comply with format settings (VIOL_PLAINTEXT_FORMAT) violation to Block under Security > Policy Building > Blocking, and tune the plain-text profile's format limits."
+  },
+  "gwt_format": {
+    "label": "GWT data does not comply with format settings",
+    "violation": "VIOL_GWT_FORMAT",
+    "violation_name": "GWT data does not comply with format settings",
+    "section": "Content Profiles",
+    "severity": "warning",
+    "score": 2.0,
+    "txt": "The GWT data does not comply with format settings (VIOL_GWT_FORMAT) violation is active but not set to Block, so GWT (Google Web Toolkit) payloads that break the profile's structural limits are detected but still allowed through.",
+    "risk": "Oversized or malformed-structure GWT payloads can be used for denial-of-service or to slip data past limits. If the violation only alarms, such requests are not blocked.",
+    "remediation": "Set the GWT data does not comply with format settings (VIOL_GWT_FORMAT) violation to Block under Security > Policy Building > Blocking, and tune the GWT profile's format limits."
+  },
+  "graphql_format": {
+    "label": "GraphQL data does not comply with format settings",
+    "violation": "VIOL_GRAPHQL_FORMAT",
+    "violation_name": "GraphQL data does not comply with format settings",
+    "section": "Content Profiles",
+    "severity": "warning",
+    "score": 2.0,
+    "txt": "The GraphQL data does not comply with format settings (VIOL_GRAPHQL_FORMAT) violation is active but not set to Block, so GraphQL payloads that break the profile's limits (query depth, value/array/document lengths) are detected but still allowed through.",
+    "risk": "Deeply nested or oversized GraphQL queries enable denial-of-service (query-depth abuse) and can slip payloads past limits. If the violation only alarms, such requests are not blocked.",
+    "remediation": "Set the GraphQL data does not comply with format settings (VIOL_GRAPHQL_FORMAT) violation to Block under Security > Policy Building > Blocking, and tune the GraphQL profile's format limits."
+  },
   "modified_domain_cookie": {
     "label": "Modified domain cookie(s)",
     "violation": "VIOL_MODIFIED_DOMAIN_COOKIE",

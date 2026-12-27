@@ -99,6 +99,41 @@ def _check_malformed_graphql(pol, meta):
     return _blocking_gate(pol, meta, "malformed_graphql", "VIOL_GRAPHQL_MALFORMED", "Malformed GraphQL data")
 
 
+def _check_json_schema(pol, meta):
+    return _blocking_gate(pol, meta, "json_schema", "VIOL_JSON_SCHEMA",
+                          "JSON data does not comply with JSON schema")
+
+
+def _check_json_format(pol, meta):
+    return _blocking_gate(pol, meta, "json_format", "VIOL_JSON_FORMAT",
+                          "JSON data does not comply with format settings")
+
+
+def _check_xml_format(pol, meta):
+    return _blocking_gate(pol, meta, "xml_format", "VIOL_XML_FORMAT",
+                          "XML data does not comply with format settings")
+
+
+def _check_xml_schema(pol, meta):
+    return _blocking_gate(pol, meta, "xml_schema", "VIOL_XML_SCHEMA",
+                          "XML data does not comply with schema or WSDL document")
+
+
+def _check_plaintext_format(pol, meta):
+    return _blocking_gate(pol, meta, "plaintext_format", "VIOL_PLAINTEXT_FORMAT",
+                          "Plain text data does not comply with format settings")
+
+
+def _check_gwt_format(pol, meta):
+    return _blocking_gate(pol, meta, "gwt_format", "VIOL_GWT_FORMAT",
+                          "GWT data does not comply with format settings")
+
+
+def _check_graphql_format(pol, meta):
+    return _blocking_gate(pol, meta, "graphql_format", "VIOL_GRAPHQL_FORMAT",
+                          "GraphQL data does not comply with format settings")
+
+
 def _check_modified_domain_cookie(pol, meta):
     """The Modified domain cookie(s) violation only protects cookies whose
     enforcement type is 'enforce' and that are not in staging. With no such
@@ -820,6 +855,13 @@ CHECKS = {
     "malformed_json": _check_malformed_json,
     "malformed_gwt": _check_malformed_gwt,
     "malformed_graphql": _check_malformed_graphql,
+    "json_schema": _check_json_schema,
+    "json_format": _check_json_format,
+    "xml_format": _check_xml_format,
+    "xml_schema": _check_xml_schema,
+    "plaintext_format": _check_plaintext_format,
+    "gwt_format": _check_gwt_format,
+    "graphql_format": _check_graphql_format,
     "failed_to_convert_character": _check_failed_to_convert_character,
     "csrf_authentication_expired": _check_csrf_authentication_expired,
     "maximumCookieHeaderLength": _check_cookie_header_length,

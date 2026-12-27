@@ -201,6 +201,13 @@ _VIOL_NAMES = {
     "VIOL_JSON_MALFORMED": "Malformed JSON data",
     "VIOL_GWT_MALFORMED": "Malformed GWT data",
     "VIOL_GRAPHQL_MALFORMED": "Malformed GraphQL data",
+    "VIOL_JSON_SCHEMA": "JSON data does not comply with JSON schema",
+    "VIOL_JSON_FORMAT": "JSON data does not comply with format settings",
+    "VIOL_XML_FORMAT": "XML data does not comply with format settings",
+    "VIOL_XML_SCHEMA": "XML data does not comply with schema or WSDL document",
+    "VIOL_PLAINTEXT_FORMAT": "Plain text data does not comply with format settings",
+    "VIOL_GWT_FORMAT": "GWT data does not comply with format settings",
+    "VIOL_GRAPHQL_FORMAT": "GraphQL data does not comply with format settings",
 }
 
 # Which BIG-IP violation each control concerns. Controls NOT in this map are
