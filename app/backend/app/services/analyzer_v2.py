@@ -98,6 +98,17 @@ def _check_csrf_authentication_expired(pol, meta):
                          f"CSRF tokens expire after {exp} seconds, so the expiry violation can trigger.")
 
 
+def _check_cookie_header_length(pol, meta):
+    cid = "maximumCookieHeaderLength"
+    if not engine.enforced(pol, "VIOL_COOKIE_LENGTH"):
+        return engine.result(meta, cid, "na",
+                             "Skipped — the Illegal Cookie Length (VIOL_COOKIE_LENGTH) violation is not enforced.")
+    cklen = (pol.get("cookieSettings") or {}).get("maximumCookieHeaderLength")
+    if cklen in (None, 0, "0", "any"):
+        return engine.result(meta, cid, "fail", meta.get("txt", ""))
+    return engine.result(meta, cid, "pass", f"A maximum cookie header length is set ({cklen}).")
+
+
 def _check_geo_count(pol, meta):
     cid = "geo_count"
     if not engine.enforced(pol, "VIOL_GEOLOCATION"):
@@ -121,5 +132,6 @@ CHECKS = {
     "asm_cookie_modified": _check_asm_cookie_modified,
     "failed_to_convert_character": _check_failed_to_convert_character,
     "csrf_authentication_expired": _check_csrf_authentication_expired,
+    "maximumCookieHeaderLength": _check_cookie_header_length,
     "geo_count": _check_geo_count,
 }

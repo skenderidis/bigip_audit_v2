@@ -75,5 +75,16 @@
     "txt": "CSRF Protection is enabled but the CSRF token expiration (expirationTimeInSeconds) is set to 'disabled', so tokens never expire and the CSRF authentication expired (VIOL_CSRF_EXPIRED) violation can never trigger.",
     "risk": "With no token expiration, a CSRF token captured or leaked once remains valid indefinitely, widening the window for an attacker to replay it, and the expiry-based protection the violation provides is effectively off.",
     "remediation": "Set a finite CSRF token expiration time under Security > Application Security > CSRF Protection (expirationTimeInSeconds) so stale tokens are rejected and the violation can trigger."
+  },
+  "maximumCookieHeaderLength": {
+    "label": "Maximum cookie header length",
+    "violation": "VIOL_COOKIE_LENGTH",
+    "violation_name": "Illegal cookie length",
+    "section": "Cookies",
+    "severity": "warning",
+    "score": 1.0,
+    "txt": "The maximum cookie header length is set to 'any', so the Illegal Cookie Length violation can never trigger.",
+    "risk": "Unbounded cookie length allows oversized cookie headers that can be used for buffer-exhaustion, evasion or denial-of-service against the application or back-end.",
+    "remediation": "Set a reasonable maximum cookie header length under Security > Cookies length settings so the Illegal Cookie Length violation is enforced."
   }
 }

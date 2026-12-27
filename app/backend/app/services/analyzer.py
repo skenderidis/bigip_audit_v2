@@ -791,16 +791,7 @@ def check_headers(pol: dict, cat: dict) -> list[dict]:
 def check_cookies(pol: dict, cat: dict) -> list[dict]:
     out: list[dict] = []
     cookies = pol["cookies"]
-    cs = pol["cookieSettings"]
-    cklen = cs.get("maximumCookieHeaderLength")
-    if _violation_enforced(pol, "VIOL_COOKIE_LENGTH"):
-        if cklen in (None, 0, "any"):
-            _push(out, _emit(cat, "maximumCookieHeaderLength"))
-        else:
-            _push(out, _ok(cat, "maximumCookieHeaderLength", f"A maximum cookie header length is set ({cklen})."))
-    else:
-        _push(out, _na(cat, "maximumCookieHeaderLength",
-                       "the Cookie Length (VIOL_COOKIE_LENGTH) violation is not enforced"))
+    # maximumCookieHeaderLength — migrated to analyzer_v2 (new catalog).
 
     enforced = [c for c in cookies if (c.get("type") or "").lower() == "enforced" or (c.get("enforcementType") or "").lower() == "enforced"]
     if _violation_enforced(pol, "VIOL_ASM_COOKIE_MODIFIED"):
