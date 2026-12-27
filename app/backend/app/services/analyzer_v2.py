@@ -239,7 +239,9 @@ def _cookie_attr_check(pol, meta, cid, missing_pred, label):
     """Shared helper for per-cookie attribute checks (HttpOnly/Secure/SameSite)."""
     cookies = pol.get("cookies") or []
     if not cookies:
-        return engine.result(meta, cid, "na", "Skipped — no cookies are defined on the policy.")
+        return engine.result(meta, cid, "na",
+                             f"Skipped — no cookies are defined on the policy, so the {label} "
+                             "attribute cannot be assessed.")
     total = len(cookies)
     missing = sum(1 for c in cookies if missing_pred(c))
     if missing:
