@@ -174,5 +174,16 @@
     "txt": "The policy is not configured to add the SameSite attribute to one or more application cookies.",
     "risk": "Cookies without SameSite are sent on cross-site requests, widening exposure to cross-site request forgery (CSRF) and some information-leak attacks.",
     "remediation": "Set 'Insert SameSite attribute' (Strict or Lax) for the relevant cookies under Security > Cookies to limit cross-site cookie submission."
+  },
+  "blacklisted_ip": {
+    "label": "IP blacklist",
+    "violation": "VIOL_BLACKLISTED_IP",
+    "violation_name": "IP is blacklisted",
+    "section": "IP Addresses",
+    "severity": "warning",
+    "score": 1.0,
+    "txt": "The IP is blacklisted violation is enforced, but no IP addresses are set to 'always block', so the violation can never trigger.",
+    "risk": "If you intend to block specific known-bad source IPs but none are set to always block, those IPs are not blocked and the violation never fires — the enforcement is effectively a no-op.",
+    "remediation": "Add the IP addresses to block under Security > Policy > IP Addresses and set Policy Action to 'Always block', or disable the violation if IP blacklisting is not intended."
   }
 }

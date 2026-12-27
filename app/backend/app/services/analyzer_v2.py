@@ -263,6 +263,19 @@ def _check_cookie_samesite(pol, meta):
                               lambda c: (c.get("insertSameSiteAttribute") or "none").lower() == "none", "SameSite")
 
 
+def _check_blacklisted_ip(pol, meta):
+    cid = "blacklisted_ip"
+    if not engine.enforced(pol, "VIOL_BLACKLISTED_IP"):
+        return engine.result(meta, cid, "na",
+                             "Skipped — the IP is blacklisted (VIOL_BLACKLISTED_IP) violation is not enforced.")
+    ips = pol.get("trustedIps") or []
+    blacklisted = [i for i in ips if (i.get("blockRequests") or "").strip().lower() == "always"]
+    if not blacklisted:
+        return engine.result(meta, cid, "fail", meta.get("txt", ""))
+    return engine.result(meta, cid, "pass",
+                         f"{len(blacklisted)} IP address(es) are blacklisted (always blocked).")
+
+
 def _check_geo_count(pol, meta):
     cid = "geo_count"
     if not engine.enforced(pol, "VIOL_GEOLOCATION"):
@@ -295,5 +308,6 @@ CHECKS = {
     "accessibleOnlyThroughTheHttpProtocol": _check_cookie_httponly,
     "securedOverHttpsConnection": _check_cookie_secure,
     "insertSameSiteAttribute": _check_cookie_samesite,
+    "blacklisted_ip": _check_blacklisted_ip,
     "geo_count": _check_geo_count,
 }

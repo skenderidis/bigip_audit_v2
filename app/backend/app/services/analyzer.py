@@ -175,6 +175,7 @@ _VIOL_NAMES = {
     "VIOL_ASM_COOKIE_MODIFIED": "Modified ASM cookie",
     "VIOL_METHOD": "Illegal method",
     "VIOL_MALICIOUS_IP": "Access from malicious IP address",
+    "VIOL_BLACKLISTED_IP": "IP is blacklisted",
     "VIOL_HTTP_PROTOCOL": "HTTP protocol compliance failed",
     "VIOL_EVASION": "Evasion technique detected",
     "VIOL_GEOLOCATION": "Access from disallowed Geolocation",
