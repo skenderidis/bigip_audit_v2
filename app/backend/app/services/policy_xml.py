@@ -146,11 +146,13 @@ def _signature_settings(root):
     s = root.find("attack_signatures")
     if s is None:
         return {}
+    fp = _txt(s, "attack_signature_false_positive_mode")
+    acc = _txt(s, "min_accuracy_for_auto_added_signatures")
     out = {
         "signatureStaging": _b(_txt(s, "enable_staging", "false")),
         "placeSignaturesInStaging": _b(_txt(s, "place_signatures_in_staging", "false")),
-        "attackSignatureFalsePositiveMode": _txt(s, "attack_signature_false_positive_mode"),
-        "minimumAccuracyForAutoAddedSignatures": _txt(s, "min_accuracy_for_auto_added_signatures"),
+        "attackSignatureFalsePositiveMode": _dash(fp) if fp else None,
+        "minimumAccuracyForAutoAddedSignatures": acc.lower() if acc else None,
     }
     return {k: v for k, v in out.items() if v is not None}
 
@@ -161,8 +163,9 @@ def _signature_sets(root):
         return []
     out = []
     for ss in s.findall("signature_set"):
+        setel = ss.find("set")
         out.append({
-            "name": ss.get("name") or _txt(ss, "name"),
+            "name": setel.get("name") if setel is not None else None,
             "alarm": _b(_txt(ss, "alarm", "false")),
             "block": _b(_txt(ss, "block", "false")),
             "learn": _b(_txt(ss, "learn", "false")),
@@ -198,7 +201,96 @@ def _redirection(root):
     r = root.find("redirection_protection")
     if r is None:
         return {}
-    return {"enabled": _b(_txt(r, "enabled", "false"))}
+    return {"redirectionProtectionEnabled": _b(_txt(r, "enabled", "false"))}
+
+
+def _urls(root):
+    p = root.find("urls")
+    if p is None:
+        return []
+    out = []
+    for u in p.findall("url"):
+        out.append({
+            "name": u.get("name"),
+            "type": u.get("type"),
+            "method": u.get("method"),
+            "protocol": (u.get("protocol") or "").lower() or None,
+            "isAllowed": _b(_txt(u, "is_allowed", "true")),
+            "performStaging": _b(_txt(u, "in_staging", "false")),
+            "wildcardOrder": _i(_txt(u, "wildcard_order")),
+            "attackSignaturesCheck": _b(_txt(u, "check_attack_signatures", "true")),
+            "signatureOverrides": [],
+        })
+    return out
+
+
+def _parameters(root):
+    p = root.find("parameters")
+    if p is None:
+        return []
+    out = []
+    for e in p.findall("parameter"):
+        out.append({
+            "name": e.get("name"),
+            "type": e.get("type"),
+            "level": _dash(_txt(e, "location")),
+            "valueType": _dash(_txt(e, "value_type")),
+            "dataType": _dash(_txt(e, "data_type")),
+            "mandatory": _b(_txt(e, "is_mandatory", "false")),
+            "isBase64": _b(_txt(e, "is_base64", "false")),
+            "sensitiveParameter": _b(_txt(e, "is_sensitive", "false")),
+            "performStaging": _b(_txt(e, "in_staging", "false")),
+            "attackSignaturesCheck": _b(_txt(e, "check_attack_signatures", "true")),
+            "signatureOverrides": [],
+        })
+    return out
+
+
+def _filetypes(root):
+    p = root.find("file_types")
+    if p is None:
+        return []
+    out = []
+    for e in p.findall("file_type"):
+        out.append({
+            "name": e.get("name"),
+            "type": e.get("type"),
+            "allowed": True,
+            "performStaging": _b(_txt(e, "in_staging", "false")),
+            "wildcardOrder": _i(_txt(e, "wildcard_order")),
+            "urlLength": _i(_txt(e, "url_length")),
+            "requestLength": _i(_txt(e, "request_length")),
+            "postDataLength": _i(_txt(e, "post_data_length")),
+            "queryStringLength": _i(_txt(e, "query_string_length")),
+        })
+    return out
+
+
+def _headers(root):
+    # <header> elements are top-level siblings in the export, not under <headers>.
+    out = []
+    for e in root.findall("header"):
+        out.append({
+            "name": e.get("name"),
+            "type": e.get("type"),
+            "mandatory": _b(_txt(e, "is_mandatory", "false")),
+            "checkSignatures": _b(_txt(e, "check_signatures", "true")),
+            "base64Decoding": _b(_txt(e, "is_base64", "false")),
+            "maskValueInLogs": _b(_txt(e, "mask_value", "false")),
+            "allowRepeatedOccurrences": _b(_txt(e, "allow_repeated", "false")),
+            "signatureOverrides": [],
+        })
+    return out
+
+
+def _threat_campaign_settings(root):
+    t = root.find("threat_campaign_attributes")
+    if t is None:
+        return {}
+    return {
+        "threatCampaignStaging": _b(_txt(t, "enable_staging", "false")),
+        "threatCampaignEnforcementReadinessPeriod": _i(_txt(t, "staging_period_in_days")),
+    }
 
 
 def _simple_list(root, parent, child, name_attr="name"):
@@ -309,8 +401,14 @@ def xml_to_policy(xml_bytes: bytes) -> dict:
         "ip-intelligence": _ip_intelligence(root),
         "redirection-protection": _redirection(root),
         "methods": _methods(root),
+        "urls": _urls(root),
+        "parameters": _parameters(root),
+        "filetypes": _filetypes(root),
+        "headers": _headers(root),
+        "threat-campaign-settings": _threat_campaign_settings(root),
         "sensitive-parameters": _sensitive_parameters(root),
-        "server-technologies": _simple_list(root, "server_technologies", "server_technology"),
+        "server-technologies": [{"serverTechnologyName": e.get("name") or (e.text or "").strip()}
+                                for e in (root.find("server_technologies") or [])],
         "cookie-settings": {"maximumCookieHeaderLength": _i(_txt(root.find("cookie_settings"), "maximum_cookie_length"))}
         if root.find("cookie_settings") is not None else {},
         "header-settings": {"maximumHttpHeaderLength": _i(_txt(root.find("header_settings"), "maximum_http_length"))}
