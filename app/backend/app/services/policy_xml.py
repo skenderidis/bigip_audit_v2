@@ -311,6 +311,10 @@ def _filetypes(root):
             "requestLength": _i(_txt(e, "request_length")),
             "postDataLength": _i(_txt(e, "post_data_length")),
             "queryStringLength": _i(_txt(e, "query_string_length")),
+            "checkUrlLength": _b(_txt(e, "check_url_length", "true")),
+            "checkRequestLength": _b(_txt(e, "check_request_length", "true")),
+            "checkPostDataLength": _b(_txt(e, "check_post_data_length", "true")),
+            "checkQueryStringLength": _b(_txt(e, "check_query_string_length", "true")),
         })
     # <disallowed_file_types><file_type name="..."/> are the blocked extensions.
     dft = p.find("disallowed_file_types")

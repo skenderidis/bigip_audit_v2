@@ -170,6 +170,10 @@ _VIOL_NAMES = {
     "VIOL_FILE_UPLOAD": "Disallowed file upload content detected",
     "VIOL_FILE_UPLOAD_IN_BODY": "Disallowed file upload content detected in body",
     "VIOL_HEADER_LENGTH": "Illegal header length",
+    "VIOL_URL_LENGTH": "Illegal URL length",
+    "VIOL_QUERY_STRING_LENGTH": "Illegal query string length",
+    "VIOL_POST_DATA_LENGTH": "Illegal POST data length",
+    "VIOL_REQUEST_LENGTH": "Illegal request length",
     "VIOL_MANDATORY_HEADER": "Mandatory HTTP header is missing",
     "VIOL_COOKIE_LENGTH": "Illegal cookie length",
     "VIOL_ASM_COOKIE_MODIFIED": "Modified ASM cookie",
@@ -1013,7 +1017,7 @@ ALL_CHECKS = [
     check_sensitive_parameters,
     check_trusted_ips,
     # check_ipi — migrated to analyzer_v2 (consolidated, alarm-aware IP Intelligence check).
-    check_file_types,
+    # check_file_types — fully migrated to analyzer_v2 (wildcard/allow-list, staging, length limits).
     check_redirection_domains,
     # check_geolocation — migrated to analyzer_v2 (new catalog). Kept defined above.
     check_host_names,

@@ -309,6 +309,48 @@ def _check_file_type_wildcard(pol, meta):
                          severity="warning", score=1)
 
 
+_FT_LENGTH_DIMS = [
+    ("URL", "urlLength", "checkUrlLength", "VIOL_URL_LENGTH"),
+    ("query string", "queryStringLength", "checkQueryStringLength", "VIOL_QUERY_STRING_LENGTH"),
+    ("POST data", "postDataLength", "checkPostDataLength", "VIOL_POST_DATA_LENGTH"),
+    ("request", "requestLength", "checkRequestLength", "VIOL_REQUEST_LENGTH"),
+]
+
+
+def _ft_positive(v):
+    try:
+        return int(v) > 0
+    except (TypeError, ValueError):
+        return False
+
+
+def _check_file_type_length_limits(pol, meta):
+    """Consolidated: are the 4 file-type length limits (URL/query/POST/request)
+    actually backed by a configured limit on some file type, for each enforced
+    length violation?"""
+    cid = "file_type_length_limits"
+    ft = pol.get("filetypes") or []
+    enforced = [(label, valk, chk) for (label, valk, chk, viol) in _FT_LENGTH_DIMS
+                if engine.enforced(pol, viol)]
+    if not enforced:
+        return engine.result(meta, cid, "na",
+                             "Skipped — none of the file-type length violations (URL, query string, "
+                             "POST data, request) are enforced.")
+
+    def limited(f, valk, chk):
+        return f.get(chk) is not False and _ft_positive(f.get(valk))
+
+    gaps = [label for (label, valk, chk) in enforced
+            if not any(limited(f, valk, chk) for f in ft)]
+    if gaps:
+        return engine.result(meta, cid, "fail",
+                             f"{len(gaps)} of {len(enforced)} enforced length limit(s) are not configured "
+                             f"on any file type ({', '.join(gaps)}), so those violations can never trigger.")
+    names = ", ".join(label for (label, _, _) in enforced)
+    return engine.result(meta, cid, "pass",
+                         f"All {len(enforced)} enforced file-type length limit(s) are configured ({names}).")
+
+
 def _check_file_type_staging(pol, meta):
     cid = "file_type_staging"
     if not engine.enforced(pol, "VIOL_FILETYPE"):
@@ -373,6 +415,7 @@ CHECKS = {
     "insertSameSiteAttribute": _check_cookie_samesite,
     "file_type_wildcard": _check_file_type_wildcard,
     "file_type_staging": _check_file_type_staging,
+    "file_type_length_limits": _check_file_type_length_limits,
     "blacklisted_ip": _check_blacklisted_ip,
     "geo_count": _check_geo_count,
 }

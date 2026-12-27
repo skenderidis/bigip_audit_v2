@@ -207,5 +207,16 @@
     "txt": "One or more file types are in staging, so their enforcement (attack-signature and length checks) is not yet active.",
     "risk": "While a file type is staged, violations on it are logged but not blocked, so attacks delivered through that file type pass through until staging is turned off.",
     "remediation": "Once learning is complete, take the staged file types out of staging under Security > Policy > File Types so their checks are enforced."
+  },
+  "file_type_length_limits": {
+    "label": "File-type length limits",
+    "violation": null,
+    "violation_name": "Illegal URL / query string / POST data / request length",
+    "section": "File Types",
+    "severity": "warning",
+    "score": 1.0,
+    "txt": "One or more of the four file-type length violations (URL, query string, POST data, request) is enforced but has no actual length limit configured on any file type, so that violation can never trigger.",
+    "risk": "Length limits cap oversized URLs, query strings, POST bodies and requests used for buffer-exhaustion, evasion and denial-of-service. If a length violation is enforced but no file type sets a limit for it, the enforcement is a no-op and oversized requests pass.",
+    "remediation": "For each enforced length violation, set a reasonable limit (and enable its length check) on the relevant file types under Security > Policy > File Types, or disable the length violation if the limit is intentionally not used."
   }
 }
