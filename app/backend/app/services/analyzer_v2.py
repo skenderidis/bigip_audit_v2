@@ -438,8 +438,10 @@ def _check_brute_force(pol, meta):
     cid = "brute_force"
     brute = pol.get("brute") or []
     login = pol.get("loginPages") or []
-    entry = brute[0] if (brute and isinstance(brute[0], dict)) else {}
-    enabled = bool(brute) and entry.get("enabled", True)
+    # An entry is enabled if it says so, or (declarative JSON) just by being present.
+    enabled_entries = [e for e in brute if isinstance(e, dict) and e.get("enabled", True)]
+    enabled = bool(enabled_entries)
+    entry = enabled_entries[0] if enabled_entries else (brute[0] if brute else {})
     if not enabled:
         return engine.result(meta, cid, "fail",
                              "Brute Force protection is disabled, so repeated login attempts are not "

@@ -252,15 +252,10 @@ def _redirection(root):
     return {"redirectionProtectionEnabled": _b(_txt(r, "enabled", "false"))}
 
 
-def _brute_force(root):
-    """Map <brute_force>. The element is present even when disabled, so the real
-    signal is <flg_enabled>. Returns a one-item declarative list (or [] if the
-    element is absent entirely)."""
-    bf = root.find("brute_force")
-    if bf is None:
-        return []
-    return [{
-        "enabled": _b(_txt(bf, "flg_enabled", "false")),
+def _bf_entry(bf, enabled, url=None):
+    return {
+        "enabled": enabled,
+        "url": url,
         "maximumLoginAttempts": _i(_txt(bf, "maximum_login_attempts")),
         "measurementPeriod": _i(_txt(bf, "measurement_period")),
         "detectCredentialStuffing": _b(_txt(bf, "detect_credentials_stuffing_attack", "false")),
@@ -269,7 +264,25 @@ def _brute_force(root):
         "detectSameIp": _b(_txt(bf, "detect_login_attempts_from_the_same_ip", "false")),
         "detectSameDevice": _b(_txt(bf, "identify_device", "false")),
         "leakedCredentialsDetection": _b(_txt(bf, "leaked_credentials_detection", "false")),
-    }]
+    }
+
+
+def _brute_force(root):
+    """Map brute-force config. BIG-IP 17.x stores it per login page: a
+    <brute_force> block nested under <urls>/<url> means protection is enabled for
+    that URL. The legacy global <policy>/<brute_force> block carries <flg_enabled>
+    (and is always false in recent exports). Returns one entry per block."""
+    entries = []
+    urls_el = root.find("urls")
+    if urls_el is not None:
+        for u in urls_el.findall("url"):
+            bf = u.find("brute_force")
+            if bf is not None:
+                entries.append(_bf_entry(bf, enabled=True, url=u.get("name")))
+    g = root.find("brute_force")  # direct child of policy = legacy global block
+    if g is not None:
+        entries.append(_bf_entry(g, enabled=_b(_txt(g, "flg_enabled", "false"))))
+    return entries
 
 
 def _login_pages(root):
