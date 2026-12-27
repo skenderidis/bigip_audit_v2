@@ -290,6 +290,11 @@ def _check_file_type_wildcard(pol, meta):
                                  f"extension, so the policy blocks only the {nd} explicitly disallowed "
                                  f"file type(s). Any other extension is still accepted.",
                                  severity="warning", score=2)
+        if allowed:
+            return engine.result(meta, cid, "fail",
+                                 f"A wildcard (*) file type accepts every extension, so the {len(allowed)} "
+                                 "explicit file type(s) defined are not enforced as an allow-list — any "
+                                 "extension is still accepted. Remove the wildcard to enforce the explicit list.")
         return engine.result(meta, cid, "fail",
                              "A wildcard (*) file type accepts every extension and no file types are "
                              "restricted, so file-type enforcement is effectively off.")
@@ -371,6 +376,11 @@ def _check_url_wildcard(pol, meta):
                                  f"policy blocks only the {nd} explicitly disallowed URL(s). Any other URL "
                                  "is still accepted.",
                                  severity="warning", score=2)
+        if allowed:
+            return engine.result(meta, cid, "fail",
+                                 f"A wildcard (*) URL accepts every path, so the {len(allowed)} explicit "
+                                 "URL(s) defined are not enforced as an allow-list — any URL is still "
+                                 "accepted. Remove the wildcard to enforce the explicit URL list.")
         return engine.result(meta, cid, "fail",
                              "A wildcard (*) URL accepts every path and no URLs are restricted, so "
                              "URL-level enforcement is effectively off.")
