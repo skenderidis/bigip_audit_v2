@@ -1,5 +1,5 @@
-import { useMemo, useState, Fragment } from 'react'
-import { CATALOG_CHECKS } from '../data/catalogChecks'
+import { useEffect, useMemo, useState, Fragment } from 'react'
+import { getCatalogV2 } from '../api/auditPolicies'
 
 // Read-only review catalog of migrated analyzer checks. Mirrors the look of the
 // old Violation Catalog (Settings): a Name column with one field per row.
@@ -18,18 +18,22 @@ function SevValue({ severity }) {
 export default function Catalog() {
   const [search, setSearch] = useState('')
   const [section, setSection] = useState('all')
+  const [checks, setChecks] = useState(null)   // null = loading
 
+  useEffect(() => { getCatalogV2().then(setChecks).catch(() => setChecks([])) }, [])
+
+  const all = checks || []
   const sections = useMemo(
-    () => [...new Set(CATALOG_CHECKS.map(c => c.section).filter(Boolean))].sort(),
-    [])
+    () => [...new Set(all.map(c => c.section).filter(Boolean))].sort(),
+    [all])
 
   const rows = useMemo(() => {
     const q = search.trim().toLowerCase()
-    return CATALOG_CHECKS
+    return all
       .filter(c => {
         if (section !== 'all' && (c.section || '') !== section) return false
         if (!q) return true
-        return [c.id, c.label, c.violation, c.violationName, c.section, c.condition, c.risk, c.remediation, c.notes]
+        return [c.id, c.label, c.violation, c.violation_name, c.section, c.txt, c.risk, c.remediation, c.notes]
           .some(v => v && String(v).toLowerCase().includes(q))
       })
       .sort((a, b) => {
@@ -37,7 +41,7 @@ export default function Catalog() {
         if (sa !== sb) return sa < sb ? -1 : 1
         return (a.id || '') < (b.id || '') ? -1 : 1
       })
-  }, [search, section])
+  }, [all, search, section])
 
   return (
     <div className="max-w-[1600px]">
@@ -66,7 +70,9 @@ export default function Catalog() {
 
       {/* table */}
       <div className="rounded-lg border border-gray-200 bg-white overflow-hidden">
-        {CATALOG_CHECKS.length === 0 ? (
+        {checks === null ? (
+          <div className="p-8 text-center text-sm text-gray-400">Loading…</div>
+        ) : all.length === 0 ? (
           <div className="p-8 text-center text-sm text-gray-400">No checks yet — they’ll be added here one by one as we review them.</div>
         ) : rows.length === 0 ? (
           <div className="p-8 text-center text-sm text-gray-400">No matches.</div>
@@ -81,11 +87,11 @@ export default function Catalog() {
             <tbody>
               {rows.map(c => {
                 const fieldRows = [
-                  { key: 'violation', label: 'Violation', value: c.violationName ? `${c.violationName}${c.violation ? ` (${c.violation})` : ''}` : (c.violation || '—') },
+                  { key: 'violation', label: 'Violation', value: c.violation_name ? `${c.violation_name}${c.violation ? ` (${c.violation})` : ''}` : (c.violation || '—') },
                   { key: 'section', label: 'Section', value: c.section || '—' },
                   { key: 'severity', label: 'Severity', value: <SevValue severity={c.severity} /> },
                   { key: 'score', label: 'Score', value: c.score != null ? String(c.score) : '—' },
-                  { key: 'condition', label: 'Condition', value: c.condition || '—' },
+                  { key: 'condition', label: 'Condition', value: c.txt || '—' },
                   { key: 'risk', label: 'Security risk', value: c.risk || '—' },
                   { key: 'remediation', label: 'Remediation', value: c.remediation || '—' },
                   ...(c.notes ? [{ key: 'notes', label: 'Notes', value: c.notes }] : []),

@@ -1070,7 +1070,7 @@ ALL_CHECKS = [
     check_server_technologies,
     check_threat_campaign,
     check_data_guard,
-    check_csrf,
+    # check_csrf — migrated to analyzer_v2 (new catalog). Kept defined above.
 ]
 
 

@@ -3,17 +3,10 @@ import { useParams, useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import { Card, PageHeader, Btn } from '../components/ui'
 import AuditTable from '../components/AuditTable'
-import { getAuditPolicy, getPolicyConfig, analyzePolicy, deleteFinding, downloadPolicySummary, downloadPolicyReport } from '../api/auditPolicies'
+import { getAuditPolicy, getPolicyConfig, analyzePolicy, deleteFinding, downloadPolicySummary, downloadPolicyReport, getPolicyReviewV2 } from '../api/auditPolicies'
 import { configScore, configGrade } from '../lib/configScore'
-import { CATALOG_CHECKS } from '../data/catalogChecks'
 
-// Migrated checks are defined in the new Catalog — the policy page sources their
-// severity / message / category / score from there, not the backend copy.
-const CATALOG_BY_ID = Object.fromEntries(CATALOG_CHECKS.map(c => [c.id, c]))
-const fromCatalog = (row) => {
-  const c = CATALOG_BY_ID[row.violation || row.control]
-  return c ? { ...row, severity: c.severity, message: c.condition, category: c.section, score: c.score, risk: c.risk, remediation: c.remediation } : row
-}
+const V2_ACTIONABLE = ['error', 'warning', 'info']
 
 // ── shared bits ──
 const DownloadIcon = () => (
@@ -90,24 +83,43 @@ export default function PolicyDetail() {
   const [tab, setTab] = useState('Overview')
   const [busy, setBusy] = useState(false)
   const [showPassed, setShowPassed] = useState(true)
+  const [reviewV2, setReviewV2] = useState([])   // migrated (new-catalog) results
 
   const load = () => {
     getAuditPolicy(id).then(setPol).catch(() => setPol('error'))
     getPolicyConfig(id).then(setCfg).catch(() => setCfg(null))
+    getPolicyReviewV2(id).then(setReviewV2).catch(() => setReviewV2([]))
   }
   useEffect(load, [id])   // eslint-disable-line react-hooks/exhaustive-deps
 
-  const rawFindings = (pol && pol !== 'error' ? pol.findings : null) || []
-  // For migrated checks, override the backend fields with the new Catalog's.
-  const findings = useMemo(() => rawFindings.map(fromCatalog), [pol])   // eslint-disable-line react-hooks/exhaustive-deps
+  // Legacy analyzer findings — dismissable, indexed into the stored list.
+  const oldFindingRows = useMemo(() => {
+    const raw = (pol && pol !== 'error' ? pol.findings : null) || []
+    return raw.map((f, i) => ({ ...f, _idx: i }))
+  }, [pol])
+  // Migrated checks (new catalog) — computed live by analyzer_v2; no stored
+  // index, so no dismiss action.
+  const v2Findings = useMemo(
+    () => reviewV2.filter(r => V2_ACTIONABLE.includes(r.status))
+      .map(r => ({ severity: r.severity, message: r.message, category: r.category, score: r.score, violation: r.control })),
+    [reviewV2])
+  const v2Passed = useMemo(
+    () => reviewV2.filter(r => r.status === 'pass')
+      .map(r => ({ severity: 'pass', message: r.message, category: r.category })),
+    [reviewV2])
+  // Old + migrated together drive the table, counts and grade.
+  const findingRows = useMemo(() => [...oldFindingRows, ...v2Findings], [oldFindingRows, v2Findings])
   const controls = (pol && pol !== 'error' && Array.isArray(pol.controls) ? pol.controls : null) || []
   // Checks that passed (configured as recommended) — shown as green rows.
   const passedChecks = useMemo(
-    () => controls.filter(c => (c.status || '') === 'pass')
-      .map(c => ({ severity: 'pass', message: c.message || c.label || c.control, category: c.category || '' })),
-    [controls])
-  const counts = useMemo(() => findings.reduce((a, f) => { a[f.severity] = (a[f.severity] || 0) + 1; return a }, { error: 0, warning: 0, info: 0 }), [findings])
-  const score = useMemo(() => configScore(findings.reduce((s, f) => s + (Number(f.score) || 0), 0)), [findings])
+    () => [
+      ...controls.filter(c => (c.status || '') === 'pass')
+        .map(c => ({ severity: 'pass', message: c.message || c.label || c.control, category: c.category || '' })),
+      ...v2Passed,
+    ],
+    [pol, v2Passed])   // eslint-disable-line react-hooks/exhaustive-deps
+  const counts = useMemo(() => findingRows.reduce((a, f) => { a[f.severity] = (a[f.severity] || 0) + 1; return a }, { error: 0, warning: 0, info: 0 }), [findingRows])
+  const score = useMemo(() => configScore(findingRows.reduce((s, f) => s + (Number(f.score) || 0), 0)), [findingRows])
   // Only show a grade once the policy is loaded AND analyzed — otherwise the
   // empty-findings fallback (score 100) would briefly flash an "A".
   const analyzed = pol && pol !== 'error' && pol.analyzed_at != null
@@ -190,7 +202,7 @@ export default function PolicyDetail() {
                   </button>
                 )) },
               ]}
-              rows={[...findings.map((f, i) => ({ ...f, _idx: i })), ...(showPassed ? passedChecks : [])]}
+              rows={[...findingRows, ...(showPassed ? passedChecks : [])]}
               emptyText="No suggestions — not analyzed yet." />
           </div>
         </Card>

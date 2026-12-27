@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, useRef, Fragment } from 'react'
 import {
   listViolations, saveViolation, restoreViolations,
 } from '../api/violations'
-import { MIGRATED_CHECK_IDS } from '../data/catalogChecks'
+import { getCatalogV2 } from '../api/auditPolicies'
 
 // Violation Catalog editor. Files-on-disk storage via /api/settings/violations.
 // (Built as .jsx with inline icons to match this project's stack — the rest of
@@ -22,9 +22,11 @@ export default function Settings() {
   const [search, setSearch] = useState('')
   const [section, setSection] = useState('all')
   const [banner, setBanner] = useState(null)
+  const [migratedIds, setMigratedIds] = useState(() => new Set())
   const bannerTimer = useRef(null)
 
   useEffect(() => { listViolations().then(setCatalog).catch(() => setCatalog({})) }, [])
+  useEffect(() => { getCatalogV2().then(cs => setMigratedIds(new Set(cs.map(c => c.id)))).catch(() => {}) }, [])
   useEffect(() => () => clearTimeout(bannerTimer.current), [])
 
   function flash(msg) {
@@ -145,7 +147,7 @@ export default function Settings() {
               {rows.map(name => {
                 const sev = val(name, 'severity')
                 const isDirty = dirty.has(name)
-                const migrated = MIGRATED_CHECK_IDS.has(name)
+                const migrated = migratedIds.has(name)
                 const inputCls = 'text-xs border border-gray-200 rounded px-2 py-1'
                 const fieldRows = [
                   { key: 'section', label: 'Section', control: (

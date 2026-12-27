@@ -1,0 +1,13 @@
+{
+  "csrf_unconfigured": {
+    "label": "CSRF protection",
+    "violation": "VIOL_CSRF",
+    "violation_name": "CSRF attack detected",
+    "section": "Blocking Settings",
+    "severity": "warning",
+    "score": 1,
+    "txt": "The CSRF violation is enforced, but CSRF Protection is not enabled on the policy, so no anti-CSRF tokens are issued or validated.",
+    "risk": "Authenticated users can be tricked into submitting forged state-changing requests (CSRF), letting an attacker perform actions on their behalf such as changing credentials, email or submitting transactions.",
+    "remediation": "Enable CSRF Protection under Security > Application Security > CSRF Protection, define the URLs to protect and the token/expiration settings, and confirm the CSRF violation stays enforced."
+  }
+}

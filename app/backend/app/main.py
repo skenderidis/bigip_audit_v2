@@ -6,7 +6,7 @@ from urllib.parse import urlparse
 from app.config import settings
 from app.db import engine, AsyncSessionLocal, Base
 from app.models import user, audit_policy, reference, ltm_audit  # noqa: registers tables
-from app.api import auth, audit_policies, reference as reference_api, devices_shim, settings as settings_api, templates as templates_api, ref_admin, ltm_audits as ltm_api
+from app.api import auth, audit_policies, reference as reference_api, devices_shim, settings as settings_api, templates as templates_api, ref_admin, ltm_audits as ltm_api, catalog_v2 as catalog_v2_api
 from app.services.auth_service import create_first_admin
 from app.services.seed import seed_reference
 
@@ -72,6 +72,7 @@ app.include_router(devices_shim.router)
 app.include_router(settings_api.router)
 app.include_router(templates_api.router)
 app.include_router(ltm_api.router)
+app.include_router(catalog_v2_api.router)
 
 
 @app.get("/health")
