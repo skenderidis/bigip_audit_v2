@@ -54,18 +54,28 @@ def _viol_entry(pol, name):
     return None
 
 
-def _check_asm_cookie_hijacking(pol, meta):
-    cid = "asm_cookie_hijacking"
-    v = _viol_entry(pol, "VIOL_ASM_COOKIE_MODIFIED")
-    # Fully disabled (learn, alarm and block all off) → skipped / not applicable.
+def _blocking_gate(pol, meta, cid, viol, label):
+    """Shared pattern: pass if the violation is set to Block; skip (N/A) if it
+    is fully disabled (learn, alarm and block all off); otherwise fail — the
+    violation is active (alarm/learn) but not blocking."""
+    v = _viol_entry(pol, viol)
     if v is None or not (v.get("learn") or v.get("alarm") or v.get("block")):
         return engine.result(meta, cid, "na",
-                             "Skipped — the Modified ASM Cookie (VIOL_ASM_COOKIE_MODIFIED) violation is "
-                             "disabled (learn, alarm and block all off).")
+                             f"Skipped — the {label} ({viol}) violation is disabled "
+                             f"(learn, alarm and block all off).")
     if v.get("block") is True:
-        return engine.result(meta, cid, "pass",
-                             "The Modified ASM Cookie (VIOL_ASM_COOKIE_MODIFIED) violation is set to Block.")
+        return engine.result(meta, cid, "pass", f"The {label} ({viol}) violation is set to Block.")
     return engine.result(meta, cid, "fail", meta.get("txt", ""))
+
+
+def _check_asm_cookie_hijacking(pol, meta):
+    return _blocking_gate(pol, meta, "asm_cookie_hijacking",
+                          "VIOL_ASM_COOKIE_HIJACKING", "ASM Cookie Hijacking")
+
+
+def _check_cookie_rfc_compliant(pol, meta):
+    return _blocking_gate(pol, meta, "cookie_rfc_compliant",
+                          "VIOL_COOKIE_MALFORMED", "Cookie not RFC-compliant")
 
 
 # Migrated checks: catalog id -> function(pol, meta) -> result
@@ -73,4 +83,5 @@ CHECKS = {
     "csrf_unconfigured": _check_csrf,
     "csrf_default_config": _check_csrf_default_config,
     "asm_cookie_hijacking": _check_asm_cookie_hijacking,
+    "cookie_rfc_compliant": _check_cookie_rfc_compliant,
 }

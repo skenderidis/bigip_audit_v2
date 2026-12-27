@@ -23,13 +23,24 @@
   },
   "asm_cookie_hijacking": {
     "label": "ASM Cookie Hijacking",
-    "violation": "VIOL_ASM_COOKIE_MODIFIED",
-    "violation_name": "Modified ASM cookie",
+    "violation": "VIOL_ASM_COOKIE_HIJACKING",
+    "violation_name": "ASM Cookie Hijacking",
     "section": "Cookies",
     "severity": "error",
     "score": 4.0,
-    "txt": "The Modified ASM Cookie (VIOL_ASM_COOKIE_MODIFIED) violation is not set to Block, so ASM detects tampered/hijacked ASM cookies but still allows the request through.",
-    "risk": "ASM cookies are signed to detect tampering and session hijacking. If the violation only alarms (or is disabled), an attacker who forges or replays a modified ASM cookie is not blocked, enabling session hijacking and privilege escalation.",
-    "remediation": "Set the Modified ASM Cookie (VIOL_ASM_COOKIE_MODIFIED) violation to Block under Security > Policy Building > Blocking so hijacked or tampered ASM cookies are actively blocked."
+    "txt": "The ASM Cookie Hijacking (VIOL_ASM_COOKIE_HIJACKING) violation is active but not set to Block, so detected cookie-hijacking attempts are only logged and still allowed through.",
+    "risk": "ASM cookie hijacking protection detects when a session's ASM cookie is replayed from a different device/context. If the violation only alarms, a hijacked session cookie is not blocked, enabling session hijacking and privilege escalation.",
+    "remediation": "Set the ASM Cookie Hijacking (VIOL_ASM_COOKIE_HIJACKING) violation to Block under Security > Policy Building > Blocking so hijacked sessions are actively blocked."
+  },
+  "cookie_rfc_compliant": {
+    "label": "Cookie not RFC-compliant",
+    "violation": "VIOL_COOKIE_MALFORMED",
+    "violation_name": "Cookie not RFC-compliant",
+    "section": "Cookies",
+    "severity": "warning",
+    "score": 2.0,
+    "txt": "The Cookie not RFC-compliant (VIOL_COOKIE_MALFORMED) violation is active but not set to Block, so malformed / non-RFC-compliant cookies are detected but still allowed through.",
+    "risk": "Malformed or non-RFC-compliant cookies can be used to smuggle data or confuse downstream parsers, and may indicate tampering or evasion attempts. If the violation only alarms, such cookies are not blocked.",
+    "remediation": "Set the Cookie not RFC-compliant (VIOL_COOKIE_MALFORMED) violation to Block under Security > Policy Building > Blocking."
   }
 }
