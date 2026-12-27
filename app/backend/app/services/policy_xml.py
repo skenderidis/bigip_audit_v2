@@ -285,6 +285,26 @@ def _brute_force(root):
     return entries
 
 
+def _cookies(root):
+    """Cookies are <allowed_modified_cookie> elements (under <headers> in the
+    export). Each carries its enforcement mode (enforce/allow), staging state and
+    the HttpOnly/Secure/SameSite attributes."""
+    out = []
+    for h in root.iter("headers"):
+        for c in h.findall("allowed_modified_cookie"):
+            out.append({
+                "name": c.get("name"),
+                "type": c.get("type"),  # explicit / wildcard
+                "enforcementType": (_txt(c, "enforcement_mode") or "").lower() or None,
+                "performStaging": _b(_txt(c, "in_staging", "false")),
+                "accessibleOnlyThroughTheHttpProtocol": _b(_txt(c, "http_only", "false")),
+                "securedOverHttpsConnection": _b(_txt(c, "secure", "false")),
+                "insertSameSiteAttribute": _txt(c, "same_site") or None,
+                "attackSignaturesCheck": _b(_txt(c, "check_signatures", "true")),
+            })
+    return out
+
+
 def _host_names(root):
     """Valid host names (the policy's host allow-list), under <valid_host_names>.
     Children carry the name as a 'name' attribute or element text. (SSRF hosts
@@ -564,6 +584,7 @@ def xml_to_policy(xml_bytes: bytes) -> dict:
         "login-pages": _login_pages(root),
         "login-enforcement": _login_enforcement(root),
         "host-names": _host_names(root),
+        "cookies": _cookies(root),
         "methods": _methods(root),
         "urls": _urls(root),
         "parameters": _parameters(root),

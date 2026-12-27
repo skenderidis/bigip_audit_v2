@@ -84,8 +84,22 @@ def _check_failed_to_convert_character(pol, meta):
 
 
 def _check_modified_domain_cookie(pol, meta):
-    return _blocking_gate(pol, meta, "modified_domain_cookie",
-                          "VIOL_MODIFIED_DOMAIN_COOKIE", "Modified domain cookie(s)")
+    """The Modified domain cookie(s) violation only protects cookies whose
+    enforcement type is 'enforce' and that are not in staging. With no such
+    cookie the control is not applicable, regardless of the blocking setting."""
+    cid = "modified_domain_cookie"
+    cookies = pol.get("cookies") or []
+    enforced = [c for c in cookies if (c.get("enforcementType") or "").lower() == "enforce"]
+    active = [c for c in enforced if not c.get("performStaging")]
+    if not active:
+        if enforced:
+            return engine.result(meta, cid, "na",
+                                 f"Skipped — the {len(enforced)} enforced cookie(s) are still in staging, "
+                                 "so the Modified domain cookie(s) violation is not yet active.")
+        return engine.result(meta, cid, "na",
+                             "Skipped — no enforced (unmodified) cookies are defined, so the Modified "
+                             "domain cookie(s) violation has nothing to protect.")
+    return _blocking_gate(pol, meta, cid, "VIOL_MODIFIED_DOMAIN_COOKIE", "Modified domain cookie(s)")
 
 
 def _check_violation_rating_threat(pol, meta):
