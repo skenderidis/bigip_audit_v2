@@ -241,6 +241,28 @@
     "risk": "Without Brute Force protection (or with it enabled but no login pages to watch), attackers can make unlimited automated login attempts, enabling password-guessing and credential-stuffing against user accounts.",
     "remediation": "Enable Brute Force protection and define the application's login page(s) under Security > Policy > Brute Force Attack Preventions / Login Pages, so repeated login attempts are detected and mitigated."
   },
+  "login_url_bypassed": {
+    "label": "Login URL bypassed",
+    "violation": "VIOL_LOGIN_URL_BYPASSED",
+    "violation_name": "Login URL bypassed",
+    "section": "Login Enforcement",
+    "severity": "warning",
+    "score": 2.0,
+    "txt": "Login enforcement blocks direct access to protected pages unless the user first passed through the login URL. For it to work, the policy must define Authenticated URLs (the pages that require a valid login session) and enforce the Login URL bypassed violation.",
+    "risk": "If the violation is enforced but no Authenticated URLs are defined, nothing is gated and the protection never triggers — users can reach protected pages without logging in.",
+    "remediation": "Define the Authenticated URLs that require a valid login session under Security > Policy > Login Enforcement, and keep the Login URL bypassed (VIOL_LOGIN_URL_BYPASSED) violation enforced."
+  },
+  "login_url_expired": {
+    "label": "Login URL expired",
+    "violation": "VIOL_LOGIN_URL_EXPIRED",
+    "violation_name": "Login URL expired",
+    "section": "Login Enforcement",
+    "severity": "warning",
+    "score": 2.0,
+    "txt": "A session expiration time ends a login session after a period of inactivity, after which protected pages require re-authentication. For it to work, the policy must set a Session Expiration Time and enforce the Login URL expired violation.",
+    "risk": "If the violation is enforced but no Session Expiration Time is configured, login sessions never expire — a session left open or hijacked stays valid indefinitely, and the violation never triggers.",
+    "remediation": "Set a Session Expiration Time under Security > Policy > Login Enforcement, and keep the Login URL expired (VIOL_LOGIN_URL_EXPIRED) violation enforced."
+  },
   "url_wildcard": {
     "label": "URL enforcement",
     "violation": "VIOL_URL",

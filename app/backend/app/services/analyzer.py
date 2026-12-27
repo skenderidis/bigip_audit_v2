@@ -67,6 +67,7 @@ def _normalize(raw: dict) -> dict:
         "redirectionDomains": _get(p, "redirection-protection-domains", "domains", default=[]) or [],
         "brute": _get(p, "brute-force-attack-preventions", "bruteForce", default=[]) or [],
         "loginPages": _get(p, "login-pages", "loginPages", default=[]) or [],
+        "loginEnforcement": _get(p, "login-enforcement", "loginEnforcement", default={}) or {},
         "antivirus": _get(p, "antivirus", default={}) or {},
         "dataGuard": _get(p, "data-guard", "dataGuard", default={}) or {},
         "general": _get(p, "general", default={}) or {},
@@ -190,6 +191,8 @@ _VIOL_NAMES = {
     "VIOL_ATTACK_SIGNATURE": "Attack signature detected",
     "VIOL_THREAT_CAMPAIGN": "Threat Campaign detected",
     "VIOL_BRUTE_FORCE": "Brute Force: Maximum login attempts are exceeded",
+    "VIOL_LOGIN_URL_BYPASSED": "Login URL bypassed",
+    "VIOL_LOGIN_URL_EXPIRED": "Login URL expired",
 }
 
 # Which BIG-IP violation each control concerns. Controls NOT in this map are

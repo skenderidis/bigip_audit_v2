@@ -285,6 +285,20 @@ def _brute_force(root):
     return entries
 
 
+def _login_enforcement(root):
+    """Login-enforcement config under <flow_access>: the session <expiration_period>
+    (seconds; 0/absent = no expiry) and the <authenticated_url> list (URLs that
+    require a valid login session to reach)."""
+    out = {"sessionExpirationSeconds": None, "authenticatedUrls": []}
+    for fa in root.iter("flow_access"):
+        exp = _i(_txt(fa, "expiration_period"))
+        if exp is not None:
+            out["sessionExpirationSeconds"] = exp
+        for au in fa.findall("authenticated_url"):
+            out["authenticatedUrls"].append(au.get("url") or (au.text or "").strip())
+    return out
+
+
 def _login_pages(root):
     """Login pages live under <flow_access>/<login_url>, where the URL/method/
     protocol are attributes on <login_url> and the credential params are its
@@ -532,6 +546,7 @@ def xml_to_policy(xml_bytes: bytes) -> dict:
         "redirection-protection": _redirection(root),
         "brute-force-attack-preventions": _brute_force(root),
         "login-pages": _login_pages(root),
+        "login-enforcement": _login_enforcement(root),
         "methods": _methods(root),
         "urls": _urls(root),
         "parameters": _parameters(root),

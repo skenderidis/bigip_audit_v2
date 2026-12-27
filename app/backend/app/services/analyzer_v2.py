@@ -464,6 +464,45 @@ def _check_brute_force(pol, meta):
                          f"page(s).{extra}")
 
 
+def _check_login_url_bypassed(pol, meta):
+    """Login URL bypassed (VIOL_LOGIN_URL_BYPASSED): enforcing it only does
+    something if Authenticated URLs are defined for login to gate."""
+    cid = "login_url_bypassed"
+    if not engine.enforced(pol, "VIOL_LOGIN_URL_BYPASSED"):
+        return engine.result(meta, cid, "na",
+                             "Skipped — the Login URL bypassed (VIOL_LOGIN_URL_BYPASSED) violation is not enforced.")
+    auth = (pol.get("loginEnforcement") or {}).get("authenticatedUrls") or []
+    if not auth:
+        return engine.result(meta, cid, "fail",
+                             "The Login URL bypassed violation is enforced, but no Authenticated URLs are "
+                             "defined, so there is nothing to gate — the violation can never trigger. Define "
+                             "the URLs that require a valid login session.",
+                             severity="warning", score=2)
+    return engine.result(meta, cid, "pass",
+                         f"The Login URL bypassed violation is enforced and {len(auth)} Authenticated "
+                         "URL(s) require a valid login session, so direct access that bypasses the login "
+                         "page is blocked.")
+
+
+def _check_login_url_expired(pol, meta):
+    """Login URL expired (VIOL_LOGIN_URL_EXPIRED): enforcing it only does
+    something if a session expiration time is configured."""
+    cid = "login_url_expired"
+    if not engine.enforced(pol, "VIOL_LOGIN_URL_EXPIRED"):
+        return engine.result(meta, cid, "na",
+                             "Skipped — the Login URL expired (VIOL_LOGIN_URL_EXPIRED) violation is not enforced.")
+    exp = (pol.get("loginEnforcement") or {}).get("sessionExpirationSeconds")
+    if not exp or int(exp) <= 0:
+        return engine.result(meta, cid, "fail",
+                             "The Login URL expired violation is enforced, but no Session Expiration Time "
+                             "is configured, so login sessions never expire and the violation can never "
+                             "trigger. Set a session expiration time.",
+                             severity="warning", score=2)
+    return engine.result(meta, cid, "pass",
+                         f"The Login URL expired violation is enforced and login sessions expire after "
+                         f"{int(exp)} second(s), so stale sessions are rejected.")
+
+
 def _check_url_staging(pol, meta):
     """Consolidated url_staging + url_star_staging: staged URLs suppress their
     checks; a staged wildcard (*) escalates to error (whole-site)."""
@@ -573,6 +612,8 @@ CHECKS = {
     "securedOverHttpsConnection": _check_cookie_secure,
     "insertSameSiteAttribute": _check_cookie_samesite,
     "brute_force": _check_brute_force,
+    "login_url_bypassed": _check_login_url_bypassed,
+    "login_url_expired": _check_login_url_expired,
     "url_wildcard": _check_url_wildcard,
     "url_staging": _check_url_staging,
     "url_learning": _check_url_learning,
