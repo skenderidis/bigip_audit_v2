@@ -78,10 +78,16 @@ def _check_cookie_rfc_compliant(pol, meta):
                           "VIOL_COOKIE_MALFORMED", "Cookie not RFC-compliant")
 
 
+def _check_asm_cookie_modified(pol, meta):
+    return _blocking_gate(pol, meta, "asm_cookie_modified",
+                          "VIOL_ASM_COOKIE_MODIFIED", "Modified ASM cookie")
+
+
 # Migrated checks: catalog id -> function(pol, meta) -> result
 CHECKS = {
     "csrf_unconfigured": _check_csrf,
     "csrf_default_config": _check_csrf_default_config,
     "asm_cookie_hijacking": _check_asm_cookie_hijacking,
     "cookie_rfc_compliant": _check_cookie_rfc_compliant,
+    "asm_cookie_modified": _check_asm_cookie_modified,
 }

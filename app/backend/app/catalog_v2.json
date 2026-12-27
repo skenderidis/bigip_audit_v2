@@ -42,5 +42,16 @@
     "txt": "The Cookie not RFC-compliant (VIOL_COOKIE_MALFORMED) violation is active but not set to Block, so malformed / non-RFC-compliant cookies are detected but still allowed through.",
     "risk": "Malformed or non-RFC-compliant cookies can be used to smuggle data or confuse downstream parsers, and may indicate tampering or evasion attempts. If the violation only alarms, such cookies are not blocked.",
     "remediation": "Set the Cookie not RFC-compliant (VIOL_COOKIE_MALFORMED) violation to Block under Security > Policy Building > Blocking."
+  },
+  "asm_cookie_modified": {
+    "label": "Modified ASM cookie",
+    "violation": "VIOL_ASM_COOKIE_MODIFIED",
+    "violation_name": "Modified ASM cookie",
+    "section": "Cookies",
+    "severity": "error",
+    "score": 4.0,
+    "txt": "The Modified ASM Cookie (VIOL_ASM_COOKIE_MODIFIED) violation is active but not set to Block, so tampered ASM cookies are detected but still allowed through.",
+    "risk": "ASM cookies are signed so the system can detect tampering. If the violation only alarms, an attacker who modifies or forges a signed ASM cookie is not blocked, enabling cookie tampering and privilege escalation.",
+    "remediation": "Set the Modified ASM Cookie (VIOL_ASM_COOKIE_MODIFIED) violation to Block under Security > Policy Building > Blocking so tampered ASM cookies are actively blocked."
   }
 }
