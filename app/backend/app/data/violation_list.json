@@ -386,15 +386,6 @@
     "risk": "Any file extension is accepted, so attackers can request or upload dangerous types (e.g. executable, script or backup files) that the policy would otherwise block.",
     "remediation": "Remove the wildcard (*) file type and define an explicit allow-list of permitted extensions under Security > File Types."
   },
-  "both_file_types": {
-    "name": "both_file_types",
-    "severity": "info",
-    "section": "File Types",
-    "score": 0,
-    "txt": "The policy defines both an allowed and a disallowed file-type list.",
-    "risk": "Low security impact, but maintaining both models causes confusion and conflicting rules that can leave file types unintentionally permitted or blocked during tuning.",
-    "remediation": "Choose a single model, an allow-list (recommended) or a block-list, under Security > File Types and remove the other."
-  },
   "file_type_staging": {
     "name": "file_type_staging",
     "severity": "warning",

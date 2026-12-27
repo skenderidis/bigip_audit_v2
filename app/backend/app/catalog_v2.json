@@ -196,5 +196,16 @@
     "txt": "The strongest posture is an allow-list of the specific extensions the application serves. A wildcard (*) file type weakens this: with a disallowed list it becomes a block-list (only named extensions are blocked), and with nothing else it accepts every extension.",
     "risk": "A wildcard file type accepts any extension, so an allow-list is not enforced. A block-list-only approach blocks a few known-bad extensions but still lets an attacker request or upload any extension that was not explicitly listed (e.g. script or executable types).",
     "remediation": "Define the specific extensions the application serves as an allow-list under Security > Policy > File Types and remove the wildcard (*), keeping the Illegal File Type (VIOL_FILETYPE) violation enforced."
+  },
+  "file_type_staging": {
+    "label": "File types in staging",
+    "violation": "VIOL_FILETYPE",
+    "violation_name": "Illegal file type",
+    "section": "File Types",
+    "severity": "warning",
+    "score": 0.5,
+    "txt": "One or more file types are in staging, so their enforcement (attack-signature and length checks) is not yet active.",
+    "risk": "While a file type is staged, violations on it are logged but not blocked, so attacks delivered through that file type pass through until staging is turned off.",
+    "remediation": "Once learning is complete, take the staged file types out of staging under Security > Policy > File Types so their checks are enforced."
   }
 }

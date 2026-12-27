@@ -897,14 +897,8 @@ def check_file_types(pol: dict, cat: dict) -> list[dict]:
     if not _violation_enforced(pol, "VIOL_FILETYPE"):
         return [_na(cat, "file_type_no_length", "the Illegal File Type (VIOL_FILETYPE) violation is not enforced")]
     ft = pol["filetypes"]
-    types = {(f.get("type") or "").lower() for f in ft}
     # file_type_star + file_type_non_wildcard merged into analyzer_v2 (file_type_wildcard).
-    if "allowed" in types and "disallowed" in types:
-        _push(out, _emit(cat, "both_file_types"))
-    staged = [f for f in ft if f.get("performStaging")]
-    if staged:
-        _push(out, _emit(cat, "file_type_staging", f"({len(staged)} in staging)"))
-
+    # file_type_staging migrated to analyzer_v2; both_file_types removed (obsolete).
     non_wild = [f for f in ft if (f.get("name") or "") != "*"]
 
     # Allowed, non-wildcard file types should carry length limits. Flag those

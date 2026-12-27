@@ -309,6 +309,23 @@ def _check_file_type_wildcard(pol, meta):
                          severity="warning", score=1)
 
 
+def _check_file_type_staging(pol, meta):
+    cid = "file_type_staging"
+    if not engine.enforced(pol, "VIOL_FILETYPE"):
+        return engine.result(meta, cid, "na",
+                             "Skipped — the Illegal File Type (VIOL_FILETYPE) violation is not enforced.")
+    ft = pol.get("filetypes") or []
+    if not ft:
+        return engine.result(meta, cid, "na", "Skipped — no file types are defined on the policy.")
+    staged = [f for f in ft if f.get("performStaging")]
+    if staged:
+        return engine.result(meta, cid, "fail",
+                             f"{len(staged)} of {len(ft)} file type(s) are in staging, so their "
+                             "enforcement is not yet active.")
+    return engine.result(meta, cid, "pass",
+                         f"No file types are in staging; all {len(ft)} are actively enforced.")
+
+
 def _check_blacklisted_ip(pol, meta):
     cid = "blacklisted_ip"
     if not engine.enforced(pol, "VIOL_BLACKLISTED_IP"):
@@ -355,6 +372,7 @@ CHECKS = {
     "securedOverHttpsConnection": _check_cookie_secure,
     "insertSameSiteAttribute": _check_cookie_samesite,
     "file_type_wildcard": _check_file_type_wildcard,
+    "file_type_staging": _check_file_type_staging,
     "blacklisted_ip": _check_blacklisted_ip,
     "geo_count": _check_geo_count,
 }
