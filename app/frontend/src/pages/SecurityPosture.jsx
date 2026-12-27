@@ -27,8 +27,10 @@ function metrics(p, v2) {
   const counts = { error: 0, warning: 0, info: 0 }
   let penalty = 0
   let passed = 0
+  let skipped = 0
   for (const r of v2) {
     if (r.status === 'pass') { passed += 1; continue }
+    if (r.status === 'not_applicable') { skipped += 1; continue }
     if (!ACTIONABLE.includes(r.status)) continue
     counts[r.status] = (counts[r.status] || 0) + 1
     penalty += Number(r.score) || 0
@@ -41,7 +43,7 @@ function metrics(p, v2) {
   const risk = hasGap ? clamp(Math.round(a.risk || 0), 0, 100) : null
   // OWASP Top-10 compliance % (null until re-analyzed, so the cell shows “—”).
   const owasp = a.owasp && typeof a.owasp.score === 'number' ? a.owasp.score : null
-  return { analyzed: true, penalty, risk, grade, owasp, passed, ...counts }
+  return { analyzed: true, penalty, risk, grade, owasp, passed, skipped, ...counts }
 }
 
 // OWASP % colour band (higher = better compliance, so inverse of risk).
@@ -73,6 +75,7 @@ function Count({ n, tone }) {
     : tone === 'warning' ? 'text-amber-600'
     : tone === 'owasp' ? 'text-red-700'
     : tone === 'pass' ? 'text-green-600'
+    : tone === 'skip' ? 'text-gray-400'
     : 'text-gray-500'
   return <span className={`tabular-nums font-medium ${color}`}>{n}</span>
 }
@@ -295,6 +298,33 @@ function PassedTooltip({ count, passed, children }) {
   )
 }
 
+// Checks skipped (not applicable), shown on hover of the Skipped count.
+function SkippedTooltip({ count, skipped, children }) {
+  return (
+    <HoverCard trigger={children} width="w-[22.5rem]">
+      <>
+        <div className="flex items-center gap-1.5 mb-1">
+          <span className="w-2 h-2 rounded-full inline-block bg-gray-400" />
+          <span className="text-xs font-semibold text-gray-900">Skipped ({count})</span>
+        </div>
+        <p className="text-[11px] text-gray-500 leading-snug mb-2">Checks not evaluated — the governing violation is disabled (learn, alarm and block all off).</p>
+        {skipped === undefined || skipped === null ? (
+          <p className="text-[11px] text-gray-400">Loading…</p>
+        ) : skipped.length === 0 ? (
+          <p className="text-[11px] text-gray-400">No skipped checks.</p>
+        ) : (
+          <ul>{skipped.map((f, i) => (
+            <li key={i} className="flex items-start gap-1.5 py-0.5">
+              <span className="text-gray-400 text-[11px] leading-snug shrink-0">–</span>
+              <span className="text-[11px] text-gray-600 leading-snug">{f.message || f.label || f.violation}</span>
+            </li>
+          ))}</ul>
+        )}
+      </>
+    </HoverCard>
+  )
+}
+
 // OWASP Top-10 compliance breakdown, opened from the OWASP % cell. Shows the
 // overall %, then each defined category with its requirements (full detail
 // lazy-loaded via /owasp; compact per-category scores show meanwhile).
@@ -395,6 +425,13 @@ export default function SecurityPosture() {
     const v2 = v2ById[id]
     if (v2 === undefined || v2 === null) return v2
     return v2.filter(r => r.status === 'pass')
+      .map(r => ({ message: r.message, label: r.label, violation: r.control }))
+  }
+  // Checks skipped (not applicable — the governing violation is disabled).
+  const skippedFor = (id) => {
+    const v2 = v2ById[id]
+    if (v2 === undefined || v2 === null) return v2
+    return v2.filter(r => r.status === 'not_applicable')
       .map(r => ({ message: r.message, label: r.label, violation: r.control }))
   }
 
@@ -613,7 +650,8 @@ export default function SecurityPosture() {
                   <SortHead col="error" label="Error" center className="border-t border-dashed border-red-500" />
                   <SortHead col="warning" label="Warning" center className="border-t border-dashed border-red-500" />
                   <SortHead col="info" label="Info" center className="border-t border-dashed border-red-500" />
-                  <SortHead col="passed" label="Passed" center className="border-r border-t border-dashed border-red-500" />
+                  <SortHead col="passed" label="Passed" center className="border-t border-dashed border-red-500" />
+                  <SortHead col="skipped" label="Skipped" center className="border-r border-t border-dashed border-red-500" />
                   <SortHead col="owasp" label="OWASP" center className="border-l border-r border-t border-dashed border-red-500" />
                   <SortHead col="risk" label="Gap" center className="border-l border-t border-dashed border-red-500" />
                   <SortHead col="template" label="Template" center className="border-r border-t border-dashed border-red-500" />
@@ -621,7 +659,7 @@ export default function SecurityPosture() {
                 </tr>
               </thead>
               <tbody>
-                {sorted.map(({ p, analyzed, penalty, risk, grade, owasp, error, warning, info, passed }, idx) => {
+                {sorted.map(({ p, analyzed, penalty, risk, grade, owasp, error, warning, info, passed, skipped }, idx) => {
                   // Dashed group boxes: verticals run through every row; the bottom
                   // line is drawn only on the last row so the box closes once.
                   const last = idx === sorted.length - 1
@@ -634,7 +672,7 @@ export default function SecurityPosture() {
                     return (
                       <tr key={p.id} className={`${last ? '' : 'border-b border-gray-50'} hover:bg-gray-50`}>
                         <td className="px-4 py-2"><button onClick={() => navigate(`/policies/${p.id}`)} className="font-medium text-blue-700 hover:underline text-xs text-left">{p.name}</button></td>
-                        <td colSpan={5} className={`px-3 py-2 text-center text-xs text-gray-400 italic border-l border-r ${de}${last ? ' border-b' : ''}`}>Not analyzed yet</td>
+                        <td colSpan={6} className={`px-3 py-2 text-center text-xs text-gray-400 italic border-l border-r ${de}${last ? ' border-b' : ''}`}>Not analyzed yet</td>
                         <td className={`px-3 py-2 text-center ${gSolo}`}><span className="text-xs text-gray-300">—</span></td>
                         <td className={`px-3 py-2 text-center ${gL}`}><span className="text-xs text-gray-300">—</span></td>
                         {templateCell(p, gR)}
@@ -662,8 +700,11 @@ export default function SecurityPosture() {
                       <td className={`px-3 py-2 text-center ${gMid}`}>
                         <SevTooltip severity="info" count={info} findings={findingsFor(p.id)}><span className="cursor-default"><Count n={info} tone="info" /></span></SevTooltip>
                       </td>
-                      <td className={`px-3 py-2 text-center ${gR}`}>
+                      <td className={`px-3 py-2 text-center ${gMid}`}>
                         <PassedTooltip count={passed} passed={passedFor(p.id)}><span className="cursor-default"><Count n={passed} tone="pass" /></span></PassedTooltip>
+                      </td>
+                      <td className={`px-3 py-2 text-center ${gR}`}>
+                        <SkippedTooltip count={skipped} skipped={skippedFor(p.id)}><span className="cursor-default"><Count n={skipped} tone="skip" /></span></SkippedTooltip>
                       </td>
                       <td className={`px-3 py-2 text-center whitespace-nowrap ${gSolo}`}>
                         {owasp === null ? (

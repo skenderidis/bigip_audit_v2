@@ -34,6 +34,12 @@ const SevIcon = ({ sev }) => {
       <path d="M7.5 12.5l3 3 6-6.5" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   )
+  if (sev === 'skipped') return (
+    <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" aria-label="Skipped">
+      <circle cx="12" cy="12" r="10" fill="#9ca3af" />
+      <path d="M8 12h8" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" />
+    </svg>
+  )
   return (
     <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" aria-label="Info">
       <circle cx="12" cy="12" r="10" fill="#0ea5e9" />
@@ -42,7 +48,7 @@ const SevIcon = ({ sev }) => {
     </svg>
   )
 }
-const SEV_LABEL = { error: 'Error', warning: 'Warning', info: 'Info', pass: 'Passed' }
+const SEV_LABEL = { error: 'Error', warning: 'Warning', info: 'Info', pass: 'Passed', skipped: 'Skipped' }
 
 const YesNo = ({ v }) => v === true
   ? <span className="text-emerald-600 font-semibold">✓</span>
@@ -102,6 +108,10 @@ export default function PolicyDetail() {
     () => reviewV2.filter(r => r.status === 'pass')
       .map(r => ({ severity: 'pass', message: r.message, category: r.category })),
     [reviewV2])
+  const skippedChecks = useMemo(
+    () => reviewV2.filter(r => r.status === 'not_applicable')
+      .map(r => ({ severity: 'skipped', message: r.message, category: r.category })),
+    [reviewV2])
   const counts = useMemo(() => findingRows.reduce((a, f) => { a[f.severity] = (a[f.severity] || 0) + 1; return a }, { error: 0, warning: 0, info: 0 }), [findingRows])
   const score = useMemo(() => configScore(findingRows.reduce((s, f) => s + (Number(f.score) || 0), 0)), [findingRows])
   // Only show a grade once the policy is loaded AND analyzed — otherwise the
@@ -150,6 +160,7 @@ export default function PolicyDetail() {
               <div><div className="flex items-center justify-center gap-1 text-amber-500 text-sm font-medium"><SevIcon sev="warning" /> Warning</div><div className="text-2xl font-bold text-gray-900 mt-1">{counts.warning}</div></div>
               <div className="border-r border-gray-100 border-t pt-4"><div className="flex items-center justify-center gap-1 text-sky-500 text-sm font-medium"><SevIcon sev="info" /> Info</div><div className="text-2xl font-bold text-gray-900 mt-1">{counts.info}</div></div>
               <div className="border-t border-gray-100 pt-4"><div className="flex items-center justify-center gap-1 text-emerald-600 text-sm font-medium"><SevIcon sev="pass" /> Passed</div><div className="text-2xl font-bold text-gray-900 mt-1">{passedChecks.length}</div></div>
+              <div className="col-span-2 border-t border-gray-100 pt-4"><div className="flex items-center justify-center gap-1 text-gray-400 text-sm font-medium"><SevIcon sev="skipped" /> Skipped</div><div className="text-2xl font-bold text-gray-900 mt-1">{skippedChecks.length}</div></div>
             </div>
             <div className="text-center">
               <div className="text-sm text-gray-500 mb-2">Score:</div>
@@ -166,7 +177,7 @@ export default function PolicyDetail() {
           <PanelHeader title="Suggestions" actions={<>
             <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-gray-500 mr-1">
               <input type="checkbox" checked={showPassed} onChange={e => setShowPassed(e.target.checked)} className="rounded border-gray-300" />
-              Show passed ({passedChecks.length})
+              Show passed &amp; skipped ({passedChecks.length + skippedChecks.length})
             </label>
             <button onClick={rediscover} disabled={busy} className="text-sm px-3 py-1.5 rounded-md bg-gray-900 text-white hover:bg-gray-700 disabled:opacity-40 inline-flex items-center gap-1.5">
               <svg className={`w-3.5 h-3.5 ${busy ? 'animate-spin' : ''}`} fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" strokeLinecap="round" strokeLinejoin="round"><polyline points="23 4 23 10 17 10" /><polyline points="1 20 1 14 7 14" /><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15" /></svg>
@@ -178,7 +189,7 @@ export default function PolicyDetail() {
               columns={[
                 { key: '_icon', header: '', sortable: false, cell: (r) => <SevIcon sev={r.severity} /> },
                 { key: 'message', header: 'Suggestions' },
-                { key: 'severity', header: 'Severity', cell: (r) => SEV_LABEL[r.severity] || r.severity, sortValue: (r) => ({ error: 0, warning: 1, info: 2, pass: 3 }[r.severity] ?? 9) },
+                { key: 'severity', header: 'Severity', cell: (r) => SEV_LABEL[r.severity] || r.severity, sortValue: (r) => ({ error: 0, warning: 1, info: 2, pass: 3, skipped: 4 }[r.severity] ?? 9) },
                 { key: 'category', header: 'Category' },
                 { key: '_del', header: '', sortable: false, align: 'right', cell: (r) => (r._idx == null ? null : (
                   <button onClick={() => removeFinding(r._idx)} title="Dismiss suggestion" className="text-gray-300 hover:text-rose-600">
@@ -186,7 +197,7 @@ export default function PolicyDetail() {
                   </button>
                 )) },
               ]}
-              rows={[...findingRows, ...(showPassed ? passedChecks : [])]}
+              rows={[...findingRows, ...(showPassed ? [...passedChecks, ...skippedChecks] : [])]}
               emptyText="No suggestions — not analyzed yet." />
           </div>
         </Card>
