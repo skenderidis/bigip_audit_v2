@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo, useRef, Fragment } from 'react'
 import {
   listViolations, saveViolation, restoreViolations,
 } from '../api/violations'
+import { MIGRATED_CHECK_IDS } from '../data/catalogChecks'
 
 // Violation Catalog editor. Files-on-disk storage via /api/settings/violations.
 // (Built as .jsx with inline icons to match this project's stack — the rest of
@@ -144,6 +145,7 @@ export default function Settings() {
               {rows.map(name => {
                 const sev = val(name, 'severity')
                 const isDirty = dirty.has(name)
+                const migrated = MIGRATED_CHECK_IDS.has(name)
                 const inputCls = 'text-xs border border-gray-200 rounded px-2 py-1'
                 const fieldRows = [
                   { key: 'section', label: 'Section', control: (
@@ -184,8 +186,13 @@ export default function Settings() {
                       <tr key={f.key} className="align-top">
                         {i === 0 && (
                           <td rowSpan={fieldRows.length + 1}
-                            className="w-1/5 px-3 pt-3 align-top border-t border-r border-gray-200">
-                            <span className="font-mono text-xs text-gray-700">{name}</span>
+                            className={`w-1/5 px-3 pt-3 align-top border-t border-r border-gray-200 ${migrated ? 'bg-rose-50/60' : ''}`}>
+                            <span className={`font-mono text-xs ${migrated ? 'text-rose-600 font-semibold' : 'text-gray-700'}`}>{name}</span>
+                            {migrated && (
+                              <span className="mt-1 block w-fit rounded bg-rose-100 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-rose-700">
+                                Migrated → Catalog
+                              </span>
+                            )}
                           </td>
                         )}
                         <td className={`px-3 py-1 ${i === 0 ? 'border-t border-gray-200' : ''}`}>

@@ -19,5 +19,21 @@
 // }
 
 export const CATALOG_CHECKS = [
-  // ← checks will be added here, one by one
+  {
+    id: 'csrf_unconfigured',
+    label: 'CSRF protection',
+    violation: 'VIOL_CSRF',
+    violationName: 'CSRF attack detected',
+    section: 'Blocking Settings',
+    severity: 'warning',
+    score: 1,
+    condition: 'The CSRF violation is enforced, but CSRF Protection is not enabled on the policy, so no anti-CSRF tokens are issued or validated.',
+    risk: 'Authenticated users can be tricked into submitting forged state-changing requests (CSRF), letting an attacker perform actions on their behalf such as changing credentials, email or submitting transactions.',
+    remediation: 'Enable CSRF Protection under Security > Application Security > CSRF Protection, define the URLs to protect and the token/expiration settings, and confirm the CSRF violation stays enforced.',
+    notes: '',
+  },
 ]
+
+// Ids of checks migrated to the new Catalog — the old Violation Catalog
+// (Settings) marks these red so we can track what's been moved over.
+export const MIGRATED_CHECK_IDS = new Set(CATALOG_CHECKS.map(c => c.id))
