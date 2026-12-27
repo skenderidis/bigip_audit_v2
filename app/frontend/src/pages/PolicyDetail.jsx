@@ -92,32 +92,16 @@ export default function PolicyDetail() {
   }
   useEffect(load, [id])   // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Legacy analyzer findings — dismissable, indexed into the stored list.
-  const oldFindingRows = useMemo(() => {
-    const raw = (pol && pol !== 'error' ? pol.findings : null) || []
-    return raw.map((f, i) => ({ ...f, _idx: i }))
-  }, [pol])
-  // Migrated checks (new catalog) — computed live by analyzer_v2; no stored
-  // index, so no dismiss action.
-  const v2Findings = useMemo(
+  // The policy review is driven ONLY by the new catalog (analyzer_v2), computed
+  // live. Legacy-analyzer findings are not shown on this page.
+  const findingRows = useMemo(
     () => reviewV2.filter(r => V2_ACTIONABLE.includes(r.status))
-      .map(r => ({ severity: r.severity, message: r.message, category: r.category, score: r.score, violation: r.control, _v2: true })),
+      .map(r => ({ severity: r.severity, message: r.message, category: r.category, score: r.score, violation: r.control })),
     [reviewV2])
-  const v2Passed = useMemo(
-    () => reviewV2.filter(r => r.status === 'pass')
-      .map(r => ({ severity: 'pass', message: r.message, category: r.category, _v2: true })),
-    [reviewV2])
-  // Old + migrated together drive the table, counts and grade.
-  const findingRows = useMemo(() => [...oldFindingRows, ...v2Findings], [oldFindingRows, v2Findings])
-  const controls = (pol && pol !== 'error' && Array.isArray(pol.controls) ? pol.controls : null) || []
-  // Checks that passed (configured as recommended) — shown as green rows.
   const passedChecks = useMemo(
-    () => [
-      ...controls.filter(c => (c.status || '') === 'pass')
-        .map(c => ({ severity: 'pass', message: c.message || c.label || c.control, category: c.category || '' })),
-      ...v2Passed,
-    ],
-    [pol, v2Passed])   // eslint-disable-line react-hooks/exhaustive-deps
+    () => reviewV2.filter(r => r.status === 'pass')
+      .map(r => ({ severity: 'pass', message: r.message, category: r.category })),
+    [reviewV2])
   const counts = useMemo(() => findingRows.reduce((a, f) => { a[f.severity] = (a[f.severity] || 0) + 1; return a }, { error: 0, warning: 0, info: 0 }), [findingRows])
   const score = useMemo(() => configScore(findingRows.reduce((s, f) => s + (Number(f.score) || 0), 0)), [findingRows])
   // Only show a grade once the policy is loaded AND analyzed — otherwise the
@@ -193,13 +177,7 @@ export default function PolicyDetail() {
             <AuditTable pageSize={10} density="compact" defaultSortKey="severity" defaultSortDir="asc"
               columns={[
                 { key: '_icon', header: '', sortable: false, cell: (r) => <SevIcon sev={r.severity} /> },
-                { key: 'message', header: 'Suggestions', cell: (r) => (
-                  <span className="inline-flex items-center gap-1.5">
-                    {r.message}
-                    {r._v2 && <span title="Served by the new Catalog (analyzer v2)"
-                      className="rounded bg-indigo-50 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-indigo-600 ring-1 ring-indigo-200">Catalog</span>}
-                  </span>
-                ) },
+                { key: 'message', header: 'Suggestions' },
                 { key: 'severity', header: 'Severity', cell: (r) => SEV_LABEL[r.severity] || r.severity, sortValue: (r) => ({ error: 0, warning: 1, info: 2, pass: 3 }[r.severity] ?? 9) },
                 { key: 'category', header: 'Category' },
                 { key: '_del', header: '', sortable: false, align: 'right', cell: (r) => (r._idx == null ? null : (
