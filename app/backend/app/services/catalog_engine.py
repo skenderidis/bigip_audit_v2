@@ -26,9 +26,30 @@ def load_catalog() -> dict:
         return {}
 
 
+def save_catalog(cat: dict) -> None:
+    _CATALOG_V2.write_text(json.dumps(cat, indent=2, ensure_ascii=False) + "\n")
+
+
 def catalog_list() -> list[dict]:
     """Flat list of the new catalog's check definitions."""
     return [{"id": cid, **meta} for cid, meta in load_catalog().items()]
+
+
+# Fields a user may edit from the Catalog page.
+EDITABLE = {"label", "violation", "violation_name", "section",
+            "severity", "score", "txt", "risk", "remediation", "notes"}
+
+
+def update_entry(cid: str, patch: dict) -> dict:
+    """Merge an editable-field patch into one catalog entry and persist it.
+    Returns the updated flat entry ({"id": cid, ...})."""
+    cat = load_catalog()
+    if cid not in cat:
+        raise KeyError(cid)
+    clean = {k: v for k, v in patch.items() if k in EDITABLE}
+    cat[cid] = {**cat[cid], **clean}
+    save_catalog(cat)
+    return {"id": cid, **cat[cid]}
 
 
 def normalize(raw: dict) -> dict:
