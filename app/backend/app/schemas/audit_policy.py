@@ -22,3 +22,4 @@ class AuditPolicyOut(BaseModel):
 class AuditPolicyDetail(AuditPolicyOut):
     content: dict[str, Any]
     findings: list[dict[str, Any]] | None = None
+    controls: list[dict[str, Any]] | None = None

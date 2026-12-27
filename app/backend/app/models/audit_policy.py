@@ -29,6 +29,10 @@ class AuditPolicy(Base):
     # analyzer findings/summary.
     template: Mapped[str | None] = mapped_column(String(32), nullable=True)
     findings: Mapped[list | None] = mapped_column(JSONB, nullable=True)
+    # Full control results (pass / problem / not_applicable) from the analyzer —
+    # the complete posture picture rendered on the policy-detail page. `findings`
+    # stays the actionable subset that drives the score.
+    controls: Mapped[list | None] = mapped_column(JSONB, nullable=True)
     analysis: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
     analyzed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # User-accepted OWASP requirements that can't be derived from the policy
