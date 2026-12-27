@@ -170,6 +170,7 @@ _VIOL_NAMES = {
     "VIOL_FILE_UPLOAD": "Disallowed file upload content detected",
     "VIOL_FILE_UPLOAD_IN_BODY": "Disallowed file upload content detected in body",
     "VIOL_HEADER_LENGTH": "Illegal header length",
+    "VIOL_URL": "Illegal URL",
     "VIOL_URL_LENGTH": "Illegal URL length",
     "VIOL_QUERY_STRING_LENGTH": "Illegal query string length",
     "VIOL_POST_DATA_LENGTH": "Illegal POST data length",

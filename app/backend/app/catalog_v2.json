@@ -229,5 +229,16 @@
     "txt": "One or more risky HTTP methods (TRACE, TRACK, CONNECT, PUT, DELETE, PATCH) are in the allowed-methods list, exposing methods the application typically does not need.",
     "risk": "TRACE/TRACK enable cross-site tracing (XST), CONNECT enables proxy/tunnel abuse, and PUT/DELETE/PATCH allow resource modification or upload if the back-end honors them. Allowing methods the application does not use widens the attack surface.",
     "remediation": "Restrict the allowed-methods list to the methods the application actually uses (typically GET, HEAD, POST) under Security > Policy > Methods, keeping the Illegal Method (VIOL_METHOD) violation enforced."
+  },
+  "url_wildcard": {
+    "label": "URL enforcement",
+    "violation": "VIOL_URL",
+    "violation_name": "Illegal URL",
+    "section": "URLs",
+    "severity": "error",
+    "score": 3.0,
+    "txt": "The strongest posture is an allow-list of the specific URLs the application exposes. A wildcard (*) URL weakens this: with a disallowed list it becomes a block-list (only named URLs are blocked), and with nothing else it accepts every URL.",
+    "risk": "A wildcard URL accepts any path, so an allow-list is not enforced. A block-list-only approach blocks a few known-bad URLs but still lets an attacker reach any path that was not explicitly listed (e.g. hidden admin or debug endpoints).",
+    "remediation": "Define the specific URLs the application exposes as an allow-list under Security > Policy > URLs and remove the wildcard (*), keeping the Illegal URL (VIOL_URL) violation enforced."
   }
 }

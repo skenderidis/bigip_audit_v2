@@ -351,6 +351,44 @@ def _check_file_type_length_limits(pol, meta):
                          f"All {len(enforced)} enforced file-type length limit(s) are configured ({names}).")
 
 
+def _check_url_wildcard(pol, meta):
+    """URL allow-list posture (mirrors file_type_wildcard)."""
+    cid = "url_wildcard"
+    if not engine.enforced(pol, "VIOL_URL"):
+        return engine.result(meta, cid, "na",
+                             "Skipped — the Illegal URL (VIOL_URL) violation is not enforced.")
+    urls = pol.get("urls") or []
+    wildcard = any(u.get("name") == "*" for u in urls)
+    disallowed = [u for u in urls if (u.get("type") or "").lower() == "disallowed"
+                  or u.get("isAllowed") is False or u.get("allowed") is False]
+    allowed = [u for u in urls if u.get("name") != "*" and u not in disallowed]
+    nd = len(disallowed)
+
+    if wildcard:
+        if nd:
+            return engine.result(meta, cid, "fail",
+                                 f"No URL allow-list is in place: a wildcard (*) accepts every URL, so the "
+                                 f"policy blocks only the {nd} explicitly disallowed URL(s). Any other URL "
+                                 "is still accepted.",
+                                 severity="warning", score=2)
+        return engine.result(meta, cid, "fail",
+                             "A wildcard (*) URL accepts every path and no URLs are restricted, so "
+                             "URL-level enforcement is effectively off.")
+    if allowed:
+        extra = f" ({nd} URL(s) explicitly disallowed)" if nd else ""
+        return engine.result(meta, cid, "pass",
+                             f"{len(allowed)} URL(s) are explicitly allowed with no wildcard, so only "
+                             f"known URLs are accepted{extra}.")
+    if nd:
+        return engine.result(meta, cid, "fail",
+                             f"No URL allow-list and no wildcard are defined — only {nd} disallowed URL(s) "
+                             "are listed, an unusual configuration that leaves URL handling ambiguous.",
+                             severity="warning", score=2)
+    return engine.result(meta, cid, "fail",
+                         "The Illegal URL violation is enforced, but no URLs are defined.",
+                         severity="warning", score=1)
+
+
 def _check_file_type_staging(pol, meta):
     cid = "file_type_staging"
     if not engine.enforced(pol, "VIOL_FILETYPE"):
@@ -438,6 +476,7 @@ CHECKS = {
     "accessibleOnlyThroughTheHttpProtocol": _check_cookie_httponly,
     "securedOverHttpsConnection": _check_cookie_secure,
     "insertSameSiteAttribute": _check_cookie_samesite,
+    "url_wildcard": _check_url_wildcard,
     "file_type_wildcard": _check_file_type_wildcard,
     "file_type_staging": _check_file_type_staging,
     "file_type_length_limits": _check_file_type_length_limits,

@@ -269,6 +269,17 @@ def _urls(root):
             "attackSignaturesCheck": _b(_txt(u, "check_attack_signatures", "true")),
             "signatureOverrides": [],
         })
+    # <urls><disallowed_urls><url .../> are the blocked URLs (block-list).
+    dis = p.find("disallowed_urls")
+    if dis is not None:
+        for u in dis.findall("url"):
+            out.append({
+                "name": u.get("name"),
+                "type": "disallowed",
+                "method": u.get("method"),
+                "protocol": (u.get("protocol") or "").lower() or None,
+                "isAllowed": False,
+            })
     return out
 
 
