@@ -13,6 +13,7 @@ const NAV = [
     items: [
       { label: 'Security Posture', to: '/waf' },
       { label: 'Templates', to: '/templates' },
+      { label: 'Catalog', to: '/catalog' },
     ],
   },
   {
@@ -42,6 +43,7 @@ const TITLES = {
   '/ltm': 'LTM',
   '/signatures': 'Attack Signatures',
   '/templates': 'Audit Templates',
+  '/catalog': 'Catalog',
   '/policies': 'Policies',
 }
 
