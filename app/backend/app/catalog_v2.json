@@ -53,5 +53,16 @@
     "txt": "The Failed to convert character (VIOL_ENCODING) violation is active but not set to Block, so requests with characters that cannot be decoded in the policy's character set are detected but still allowed through.",
     "risk": "Characters that cannot be converted to the application's character set can be used to evade signature matching and smuggle malicious payloads past inspection. If the violation only alarms, such requests are not blocked.",
     "remediation": "Confirm the policy's application character set is correct, then set the Failed to convert character (VIOL_ENCODING) violation to Block under Security > Policy Building > Blocking."
+  },
+  "geo_count": {
+    "label": "Geolocation enforcement",
+    "violation": "VIOL_GEOLOCATION",
+    "violation_name": "Access from disallowed Geolocation",
+    "section": "Geolocation",
+    "severity": "warning",
+    "score": 1.0,
+    "txt": "No countries are configured on the geolocation disallowed list, so no traffic is blocked by source country.",
+    "risk": "Impact depends on the application's audience; without geo restrictions, traffic from regions the business never serves (a common source of attacks) is not filtered.",
+    "remediation": "If the application serves only specific regions, add the countries to block to the disallowed list under Security > Policy > Geolocation Enforcement."
   }
 }

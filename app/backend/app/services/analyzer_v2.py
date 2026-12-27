@@ -83,6 +83,21 @@ def _check_failed_to_convert_character(pol, meta):
                           "VIOL_ENCODING", "Failed to convert character")
 
 
+def _check_geo_count(pol, meta):
+    cid = "geo_count"
+    if not engine.enforced(pol, "VIOL_GEOLOCATION"):
+        return engine.result(meta, cid, "na",
+                             "Skipped — the Access from Disallowed Geolocation (VIOL_GEOLOCATION) "
+                             "violation is not enforced.")
+    raw = pol.get("raw") or {}
+    geos = raw.get("disallowed-geolocations") or raw.get("disallowedGeolocations") or []
+    if not geos:
+        return engine.result(meta, cid, "fail", meta.get("txt", ""))
+    n = len(geos)
+    return engine.result(meta, cid, "pass",
+                         f"{n} country/countries are on the geolocation block list.")
+
+
 # Migrated checks: catalog id -> function(pol, meta) -> result
 CHECKS = {
     "csrf_unconfigured": _check_csrf,
@@ -90,4 +105,5 @@ CHECKS = {
     "cookie_rfc_compliant": _check_cookie_rfc_compliant,
     "asm_cookie_modified": _check_asm_cookie_modified,
     "failed_to_convert_character": _check_failed_to_convert_character,
+    "geo_count": _check_geo_count,
 }

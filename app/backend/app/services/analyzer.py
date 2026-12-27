@@ -1065,7 +1065,7 @@ ALL_CHECKS = [
     check_ipi,
     check_file_types,
     check_redirection_domains,
-    check_geolocation,
+    # check_geolocation — migrated to analyzer_v2 (new catalog). Kept defined above.
     check_host_names,
     check_server_technologies,
     check_threat_campaign,
