@@ -185,6 +185,32 @@ def _check_data_guard(pol, meta):
                          "and detecting sensitive data.")
 
 
+def _check_evasions(pol, meta):
+    """Consolidated evasion-technique check — one row covering all sub-checks."""
+    cid = "evasions"
+    if not engine.enforced(pol, "VIOL_EVASION"):
+        return engine.result(meta, cid, "na",
+                             "Skipped — the Evasion Technique (VIOL_EVASION) violation is not enforced.")
+    evs = pol.get("evasions") or []
+    if not evs:
+        return engine.result(meta, cid, "na",
+                             "Skipped — no evasion-technique settings are defined on the policy.")
+    total = len(evs)
+    disabled = [e for e in evs if e.get("enabled") is False]
+    nd = len(disabled)
+    if nd == 0:
+        return engine.result(meta, cid, "pass",
+                             f"All {total} evasion-technique checks are enabled.")
+    if nd == total:
+        return engine.result(meta, cid, "fail",
+                             f"All {total} evasion-technique checks are disabled, so obfuscated "
+                             "attacks are not detected.")
+    names = ", ".join((e.get("description") or "?") for e in disabled)
+    return engine.result(meta, cid, "fail",
+                         f"{nd} of {total} evasion-technique checks are disabled ({names}).",
+                         severity="warning", score=2)
+
+
 def _check_geo_count(pol, meta):
     cid = "geo_count"
     if not engine.enforced(pol, "VIOL_GEOLOCATION"):
@@ -212,5 +238,6 @@ CHECKS = {
     "maximumHttpHeaderLength": _check_http_header_length,
     "ipi_enabled": _check_ipi,
     "data_guard": _check_data_guard,
+    "evasions": _check_evasions,
     "geo_count": _check_geo_count,
 }
