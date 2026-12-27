@@ -68,11 +68,6 @@ def _blocking_gate(pol, meta, cid, viol, label):
     return engine.result(meta, cid, "fail", meta.get("txt", ""))
 
 
-def _check_asm_cookie_hijacking(pol, meta):
-    return _blocking_gate(pol, meta, "asm_cookie_hijacking",
-                          "VIOL_ASM_COOKIE_HIJACKING", "ASM Cookie Hijacking")
-
-
 def _check_cookie_rfc_compliant(pol, meta):
     return _blocking_gate(pol, meta, "cookie_rfc_compliant",
                           "VIOL_COOKIE_MALFORMED", "Cookie not RFC-compliant")
@@ -92,7 +87,6 @@ def _check_failed_to_convert_character(pol, meta):
 CHECKS = {
     "csrf_unconfigured": _check_csrf,
     "csrf_default_config": _check_csrf_default_config,
-    "asm_cookie_hijacking": _check_asm_cookie_hijacking,
     "cookie_rfc_compliant": _check_cookie_rfc_compliant,
     "asm_cookie_modified": _check_asm_cookie_modified,
     "failed_to_convert_character": _check_failed_to_convert_character,
