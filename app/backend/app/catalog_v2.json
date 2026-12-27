@@ -185,5 +185,16 @@
     "txt": "The IP is blacklisted violation is enforced, but no IP addresses are set to 'always block', so the violation can never trigger.",
     "risk": "If you intend to block specific known-bad source IPs but none are set to always block, those IPs are not blocked and the violation never fires — the enforcement is effectively a no-op.",
     "remediation": "Add the IP addresses to block under Security > Policy > IP Addresses and set Policy Action to 'Always block', or disable the violation if IP blacklisting is not intended."
+  },
+  "file_type_wildcard": {
+    "label": "File type wildcard / explicit types",
+    "violation": "VIOL_FILETYPE",
+    "violation_name": "Illegal file type",
+    "section": "File Types",
+    "severity": "error",
+    "score": 3.0,
+    "txt": "A wildcard (*) file type is configured, which allows any file extension; or no explicit file types are defined, so extensions are not controlled.",
+    "risk": "A wildcard file type lets requests with any extension through, defeating file-type enforcement. With no explicit file types defined, the policy cannot distinguish legitimate extensions from attacker-chosen ones (e.g. uploading or requesting executable/script extensions).",
+    "remediation": "Remove the wildcard (*) file type and define the specific extensions the application serves under Security > Policy > File Types, keeping the Illegal File Type (VIOL_FILETYPE) violation enforced."
   }
 }

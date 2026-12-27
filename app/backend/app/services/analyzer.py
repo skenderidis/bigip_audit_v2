@@ -895,26 +895,17 @@ def check_ipi(pol: dict, cat: dict) -> list[dict]:
 def check_file_types(pol: dict, cat: dict) -> list[dict]:
     out: list[dict] = []
     if not _violation_enforced(pol, "VIOL_FILETYPE"):
-        return [_na(cat, "file_type_non_wildcard", "the Illegal File Type (VIOL_FILETYPE) violation is not enforced")]
+        return [_na(cat, "file_type_no_length", "the Illegal File Type (VIOL_FILETYPE) violation is not enforced")]
     ft = pol["filetypes"]
     types = {(f.get("type") or "").lower() for f in ft}
-    star = [f for f in ft if f.get("name") == "*"]
-    if star:
-        _push(out, _emit(cat, "file_type_star"))
-    else:
-        _push(out, _ok(cat, "file_type_star", "No wildcard (*) file type is present, so extensions are explicitly controlled."))
+    # file_type_star + file_type_non_wildcard merged into analyzer_v2 (file_type_wildcard).
     if "allowed" in types and "disallowed" in types:
         _push(out, _emit(cat, "both_file_types"))
     staged = [f for f in ft if f.get("performStaging")]
     if staged:
         _push(out, _emit(cat, "file_type_staging", f"({len(staged)} in staging)"))
 
-    # At least one explicit (non-wildcard) file type must exist.
     non_wild = [f for f in ft if (f.get("name") or "") != "*"]
-    if not non_wild:
-        _push(out, _emit(cat, "file_type_non_wildcard"))
-    else:
-        _push(out, _ok(cat, "file_type_non_wildcard", f"{len(non_wild)} explicit file type(s) are defined."))
 
     # Allowed, non-wildcard file types should carry length limits. Flag those
     # whose URL / Query String / POST Data / Request lengths are ALL unset.

@@ -265,6 +265,32 @@ def _check_cookie_samesite(pol, meta):
                               lambda c: (c.get("insertSameSiteAttribute") or "none").lower() == "none", "SameSite")
 
 
+def _check_file_type_wildcard(pol, meta):
+    """Merged: file_type_star (wildcard present) + file_type_non_wildcard (no explicit types)."""
+    cid = "file_type_wildcard"
+    if not engine.enforced(pol, "VIOL_FILETYPE"):
+        return engine.result(meta, cid, "na",
+                             "Skipped — the Illegal File Type (VIOL_FILETYPE) violation is not enforced.")
+    ft = pol.get("filetypes") or []
+    star = [f for f in ft if f.get("name") == "*"]
+    explicit = [f for f in ft if (f.get("name") or "") != "*"]
+    if star:
+        if explicit:
+            return engine.result(meta, cid, "fail",
+                                 f"A wildcard (*) file type is configured, allowing any extension "
+                                 f"({len(explicit)} explicit file type(s) also defined).")
+        return engine.result(meta, cid, "fail",
+                             "A wildcard (*) file type is configured and no explicit file types are "
+                             "defined, so any extension is allowed.")
+    if not explicit:
+        return engine.result(meta, cid, "fail",
+                             "The Illegal File Type violation is enforced, but no file types are defined.",
+                             severity="warning", score=1)
+    return engine.result(meta, cid, "pass",
+                         f"{len(explicit)} explicit file type(s) are defined with no wildcard, so "
+                         "extensions are explicitly controlled.")
+
+
 def _check_blacklisted_ip(pol, meta):
     cid = "blacklisted_ip"
     if not engine.enforced(pol, "VIOL_BLACKLISTED_IP"):
@@ -310,6 +336,7 @@ CHECKS = {
     "accessibleOnlyThroughTheHttpProtocol": _check_cookie_httponly,
     "securedOverHttpsConnection": _check_cookie_secure,
     "insertSameSiteAttribute": _check_cookie_samesite,
+    "file_type_wildcard": _check_file_type_wildcard,
     "blacklisted_ip": _check_blacklisted_ip,
     "geo_count": _check_geo_count,
 }
