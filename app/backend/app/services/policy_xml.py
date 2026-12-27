@@ -463,6 +463,21 @@ def _headers(root):
     return out
 
 
+def _signatures(root):
+    """Per-signature state: the export lists every signature as
+    <signature signature_id="..."> with <enabled> and <in_staging>. Count-only
+    mapping (no full signature definitions) — enough for the disabled / staging
+    coverage checks."""
+    out = []
+    for s in root.iter("signature"):
+        out.append({
+            "signatureId": s.get("signature_id"),
+            "enabled": _b(_txt(s, "enabled", "true")),
+            "performStaging": _b(_txt(s, "in_staging", "false")),
+        })
+    return out
+
+
 def _threat_campaign_settings(root):
     t = root.find("threat_campaign_attributes")
     out = {
@@ -584,6 +599,7 @@ def xml_to_policy(xml_bytes: bytes) -> dict:
         "disallowed-geolocations": _geolocations(root),
         "signature-settings": _signature_settings(root),
         "signature-sets": _signature_sets(root),
+        "signatures": _signatures(root),
         "data-guard": _data_guard(root),
         "antivirus": _antivirus(root),
         "ip-intelligence": _ip_intelligence(root),
