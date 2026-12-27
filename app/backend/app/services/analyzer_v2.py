@@ -41,8 +41,10 @@ def _check_csrf_default_config(pol, meta):
     urls = pol.get("csrfUrls") or []
     if len(urls) == 1 and _is_default_csrf_url(urls[0]):
         return engine.result(meta, cid, "fail", meta.get("txt", ""))
+    n = len(urls)
     return engine.result(meta, cid, "pass",
-                         "CSRF URL rules go beyond the default '*' wildcard entry.")
+                         f"CSRF protection is configured for {n} URL{'' if n == 1 else 's'} "
+                         f"(beyond the default '*' wildcard entry).")
 
 
 # Migrated checks: catalog id -> function(pol, meta) -> result

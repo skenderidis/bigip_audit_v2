@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import { Card, PageHeader, SectionHeader, Btn } from '../components/ui'
-import { listAuditPolicies, setPolicyTemplate, analyzePolicy, deleteAuditPolicy, getAuditPolicy, getPolicyOwasp, setPolicyOwaspAck, downloadPolicySummary, downloadPolicyReport } from '../api/auditPolicies'
+import { listAuditPolicies, setPolicyTemplate, analyzePolicy, deleteAuditPolicy, getPolicyOwasp, setPolicyOwaspAck, downloadPolicySummary, downloadPolicyReport, getPolicyReviewV2 } from '../api/auditPolicies'
 import { listTemplates } from '../api/templates'
 import { CHECK_LABELS } from '../lib/auditChecks'
 import { configScore, configGrade } from '../lib/configScore'
@@ -17,19 +17,29 @@ const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v))
 // null/'' on the policy.
 const NONE = '__none__'
 
-function metrics(p) {
-  const a = p.analysis
-  if (!a) return { analyzed: false }
-  // Config Quality = configuration quality (from the analyzer findings).
-  // Shared with the policy detail page via configScore/configGrade.
-  const grade = configGrade(configScore(a.score)).g
+const ACTIONABLE = ['error', 'warning', 'info']
+
+function metrics(p, v2) {
+  // Config Quality + severity counts come from analyzer_v2 (the new catalog),
+  // computed live per policy. OWASP and Gap still come from the stored
+  // template-based analysis (not part of the migrated checks).
+  if (v2 === undefined || v2 === null) return { analyzed: false }
+  const counts = { error: 0, warning: 0, info: 0 }
+  let penalty = 0
+  for (const r of v2) {
+    if (!ACTIONABLE.includes(r.status)) continue
+    counts[r.status] = (counts[r.status] || 0) + 1
+    penalty += Number(r.score) || 0
+  }
+  const grade = configGrade(configScore(penalty)).g
+  const a = p.analysis || {}
   // Risk = coverage gap vs the selected template (null until re-analyzed with a
   // known template, so the cell can show “—” instead of a misleading 0).
   const hasGap = a.gap && typeof a.gap.total === 'number' && a.gap.total > 0
   const risk = hasGap ? clamp(Math.round(a.risk || 0), 0, 100) : null
   // OWASP Top-10 compliance % (null until re-analyzed, so the cell shows “—”).
   const owasp = a.owasp && typeof a.owasp.score === 'number' ? a.owasp.score : null
-  return { analyzed: true, risk, grade, owasp, error: a.error || 0, warning: a.warning || 0, info: a.info || 0 }
+  return { analyzed: true, penalty, risk, grade, owasp, ...counts }
 }
 
 // OWASP % colour band (higher = better compliance, so inverse of risk).
@@ -341,17 +351,14 @@ export default function SecurityPosture() {
   const [sortDir, setSortDir] = useState('desc')
   const [busyId, setBusyId] = useState(null)
   const [templateNames, setTemplateNames] = useState([])  // from Settings → Templates
-  const [findingsById, setFindingsById] = useState({})     // lazy-loaded per policy for tooltips
+  const [v2ById, setV2ById] = useState({})     // analyzer_v2 review per policy (live)
 
-  // Fetch a policy's findings once, on first tooltip hover.
-  function ensureFindings(id) {
-    setFindingsById(prev => {
-      if (id in prev) return prev          // already loading or loaded
-      getAuditPolicy(id)
-        .then(d => setFindingsById(m => ({ ...m, [id]: d.findings || [] })))
-        .catch(() => setFindingsById(m => ({ ...m, [id]: [] })))
-      return { ...prev, [id]: null }       // null = loading
-    })
+  // analyzer_v2 results shaped as findings for the tooltips (actionable only).
+  const findingsFor = (id) => {
+    const v2 = v2ById[id]
+    if (v2 === undefined || v2 === null) return v2   // undefined/null = loading/failed
+    return v2.filter(r => ACTIONABLE.includes(r.status))
+      .map(r => ({ severity: r.severity, message: r.message, score: r.score, violation: r.control }))
   }
 
   const [owaspById, setOwaspById] = useState({})   // full OWASP detail, lazy per policy
@@ -409,6 +416,7 @@ export default function SecurityPosture() {
       const res = await analyzePolicy(p.id)
       setPolicies(prev => prev.map(x => x.id === p.id
         ? { ...x, analysis: res.analysis, template: res.template, analyzed_at: new Date().toISOString() } : x))
+      getPolicyReviewV2(p.id).then(r => setV2ById(m => ({ ...m, [p.id]: r }))).catch(() => {})
       toast.success(`Analyzed ${p.name}`)
     } catch (err) {
       toast.error(err.response?.data?.detail || 'Analyze failed')
@@ -434,7 +442,21 @@ export default function SecurityPosture() {
       .catch(() => setPolicies([]))
   }, [])
 
-  const rows = useMemo(() => (policies || []).map(p => ({ p, ...metrics(p) })), [policies])
+  // Run analyzer_v2 (live) for every listed policy — drives Config Quality and
+  // the Error/Warning/Info counts.
+  useEffect(() => {
+    for (const p of policies || []) {
+      setV2ById(prev => {
+        if (p.id in prev) return prev
+        getPolicyReviewV2(p.id)
+          .then(r => setV2ById(m => ({ ...m, [p.id]: r })))
+          .catch(() => setV2ById(m => ({ ...m, [p.id]: null })))
+        return { ...prev, [p.id]: undefined }
+      })
+    }
+  }, [policies])
+
+  const rows = useMemo(() => (policies || []).map(p => ({ p, ...metrics(p, v2ById[p.id]) })), [policies, v2ById])
 
   function sortBy(col) {
     if (sortCol === col) setSortDir(d => (d === 'asc' ? 'desc' : 'asc'))
@@ -561,7 +583,7 @@ export default function SecurityPosture() {
                 </tr>
               </thead>
               <tbody>
-                {sorted.map(({ p, analyzed, risk, grade, owasp, error, warning, info }, idx) => {
+                {sorted.map(({ p, analyzed, penalty, risk, grade, owasp, error, warning, info }, idx) => {
                   // Dashed group boxes: verticals run through every row; the bottom
                   // line is drawn only on the last row so the box closes once.
                   const last = idx === sorted.length - 1
@@ -587,20 +609,20 @@ export default function SecurityPosture() {
                     <tr key={p.id} className={`${last ? '' : 'border-b border-gray-50'} hover:bg-gray-50`}>
                       <td className="px-4 py-2"><span className="font-medium text-gray-900 text-xs">{p.name}</span></td>
                       <td className={`px-3 py-2 text-center ${gL}`}>
-                        <WafScoreTooltip grade={grade} analysis={p.analysis} findings={findingsById[p.id]} onNeed={() => ensureFindings(p.id)}>
+                        <WafScoreTooltip grade={grade} analysis={{ score: penalty }} findings={findingsFor(p.id)}>
                           <button onClick={() => navigate(`/policies/${p.id}`)} title="Open policy details"
                             className="inline-flex items-center justify-center w-8 h-8 rounded-lg font-bold text-sm cursor-pointer transition hover:ring-2 hover:ring-gray-300 hover:ring-offset-1"
                             style={{ background: GRADE_BG[grade], color: GRADE_TEXT[grade] }}>{grade}</button>
                         </WafScoreTooltip>
                       </td>
                       <td className={`px-3 py-2 text-center ${gMid}`}>
-                        <SevTooltip severity="error" count={error} findings={findingsById[p.id]} onNeed={() => ensureFindings(p.id)}><span className="cursor-default"><Count n={error} tone="error" /></span></SevTooltip>
+                        <SevTooltip severity="error" count={error} findings={findingsFor(p.id)}><span className="cursor-default"><Count n={error} tone="error" /></span></SevTooltip>
                       </td>
                       <td className={`px-3 py-2 text-center ${gMid}`}>
-                        <SevTooltip severity="warning" count={warning} findings={findingsById[p.id]} onNeed={() => ensureFindings(p.id)}><span className="cursor-default"><Count n={warning} tone="warning" /></span></SevTooltip>
+                        <SevTooltip severity="warning" count={warning} findings={findingsFor(p.id)}><span className="cursor-default"><Count n={warning} tone="warning" /></span></SevTooltip>
                       </td>
                       <td className={`px-3 py-2 text-center ${gR}`}>
-                        <SevTooltip severity="info" count={info} findings={findingsById[p.id]} onNeed={() => ensureFindings(p.id)}><span className="cursor-default"><Count n={info} tone="info" /></span></SevTooltip>
+                        <SevTooltip severity="info" count={info} findings={findingsFor(p.id)}><span className="cursor-default"><Count n={info} tone="info" /></span></SevTooltip>
                       </td>
                       <td className={`px-3 py-2 text-center whitespace-nowrap ${gSolo}`}>
                         {owasp === null ? (
