@@ -83,6 +83,11 @@ def _check_asm_cookie_modified(pol, meta):
                           "VIOL_ASM_COOKIE_MODIFIED", "Modified ASM cookie")
 
 
+def _check_failed_to_convert_character(pol, meta):
+    return _blocking_gate(pol, meta, "failed_to_convert_character",
+                          "VIOL_ENCODING", "Failed to convert character")
+
+
 # Migrated checks: catalog id -> function(pol, meta) -> result
 CHECKS = {
     "csrf_unconfigured": _check_csrf,
@@ -90,4 +95,5 @@ CHECKS = {
     "asm_cookie_hijacking": _check_asm_cookie_hijacking,
     "cookie_rfc_compliant": _check_cookie_rfc_compliant,
     "asm_cookie_modified": _check_asm_cookie_modified,
+    "failed_to_convert_character": _check_failed_to_convert_character,
 }

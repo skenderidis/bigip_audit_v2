@@ -53,5 +53,16 @@
     "txt": "The Modified ASM Cookie (VIOL_ASM_COOKIE_MODIFIED) violation is active but not set to Block, so tampered ASM cookies are detected but still allowed through.",
     "risk": "ASM cookies are signed so the system can detect tampering. If the violation only alarms, an attacker who modifies or forges a signed ASM cookie is not blocked, enabling cookie tampering and privilege escalation.",
     "remediation": "Set the Modified ASM Cookie (VIOL_ASM_COOKIE_MODIFIED) violation to Block under Security > Policy Building > Blocking so tampered ASM cookies are actively blocked."
+  },
+  "failed_to_convert_character": {
+    "label": "Failed to convert character",
+    "violation": "VIOL_ENCODING",
+    "violation_name": "Failed to convert character",
+    "section": "Blocking Settings",
+    "severity": "warning",
+    "score": 2.0,
+    "txt": "The Failed to convert character (VIOL_ENCODING) violation is active but not set to Block, so requests with characters that cannot be decoded in the policy's character set are detected but still allowed through.",
+    "risk": "Characters that cannot be converted to the application's character set can be used to evade signature matching and smuggle malicious payloads past inspection. If the violation only alarms, such requests are not blocked.",
+    "remediation": "Confirm the policy's application character set is correct, then set the Failed to convert character (VIOL_ENCODING) violation to Block under Security > Policy Building > Blocking."
   }
 }
