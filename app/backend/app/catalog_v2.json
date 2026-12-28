@@ -296,6 +296,17 @@
     "risk": "Null bytes in multipart values are used to truncate strings and smuggle payloads past inspection and back-end parsers. If the violation is disabled, such values pass through unexamined.",
     "remediation": "Enable the Null in multi-part parameter value (VIOL_PARAMETER_MULTIPART_NULL_VALUE) violation with alarm and block under Security > Policy Building > Blocking."
   },
+  "illegal_static_param": {
+    "label": "Illegal static parameter value",
+    "violation": "VIOL_PARAMETER_STATIC_VALUE",
+    "violation_name": "Illegal static parameter value",
+    "section": "Parameters",
+    "severity": "info",
+    "score": 0.0,
+    "txt": "Reports how many parameters are defined with static values (value type 'static content'), where only a fixed set of enumerated values is accepted. Any other value raises the Illegal static parameter value violation.",
+    "risk": "Static-value parameters give the tightest possible enforcement for fields that only ever carry a known set of values. Few or no static parameters can mean the policy relies on looser value types where stricter enumeration would be safer.",
+    "remediation": "Review the parameters defined as static values under Security > Policy > Parameters, and consider setting fields with a known, fixed set of values (toggles, enums) to the static value type."
+  },
   "illegal_base64": {
     "label": "Illegal Base64 value",
     "violation": "VIOL_PARAMETER_VALUE_BASE64",

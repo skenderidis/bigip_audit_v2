@@ -498,6 +498,26 @@ def _check_illegal_empty_param(pol, meta):
                          severity="info", score=0)
 
 
+def _check_illegal_static_param(pol, meta):
+    """Illegal static parameter value (VIOL_PARAMETER_STATIC_VALUE): report how many
+    parameters are defined as static values (value type 'static content'). Info."""
+    cid = "illegal_static_param"
+    params = pol.get("parameters") or []
+    if not params:
+        return engine.result(meta, cid, "na", "Skipped — the policy defines no parameters.")
+    static = [p.get("name") for p in params if p.get("valueType") == "static-content"]
+    if not static:
+        return engine.result(meta, cid, "pass",
+                             f"None of the {len(params)} parameter(s) are defined with static values, so "
+                             "the Illegal static parameter value violation has nothing to enforce.")
+    names = ", ".join(str(n) for n in static[:10]) + (" …" if len(static) > 10 else "")
+    return engine.result(meta, cid, "fail",
+                         f"{len(static)} of {len(params)} parameter(s) are defined as static values "
+                         f"({names}), so only a fixed set of values is accepted and any other value raises "
+                         "the Illegal static parameter value violation.",
+                         severity="info", score=0)
+
+
 def _check_illegal_repeated_param(pol, meta):
     """Illegal repeated parameter name (VIOL_PARAMETER_REPEATED): report how many
     parameters are explicitly configured to allow a repeated name. Info."""
@@ -1154,6 +1174,7 @@ CHECKS = {
     "param_staging": _check_param_staging,
     "illegal_base64": _check_illegal_base64,
     "illegal_empty_param": _check_illegal_empty_param,
+    "illegal_static_param": _check_illegal_static_param,
     "illegal_repeated_param": _check_illegal_repeated_param,
     "null_multipart_param": _check_null_multipart_param,
     "illegal_repeated_header": _check_illegal_repeated_header,
