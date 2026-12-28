@@ -252,6 +252,21 @@ def _redirection(root):
     return {"redirectionProtectionEnabled": _b(_txt(r, "enabled", "false"))}
 
 
+def _ssrf_hosts(root):
+    """SSRF protection host list (<ssrf_hosts>/<ssrf_host>): each entry has a host
+    pattern and an action (resolve / disallow)."""
+    s = root.find("ssrf_hosts")
+    if s is None:
+        return []
+    out = []
+    for h in s.findall("ssrf_host"):
+        host = _txt(h, "host")
+        if not host:
+            continue
+        out.append({"host": host, "action": (_txt(h, "action") or "").lower()})
+    return out
+
+
 def _whitelist_ips(root):
     """IP Address Exceptions (<whitelist>). Each entry can be marked trusted for
     Policy Builder; that flag is what makes it a 'trusted IP' for learning."""
@@ -643,6 +658,7 @@ def xml_to_policy(xml_bytes: bytes) -> dict:
         "ip-intelligence": _ip_intelligence(root),
         "redirection-protection": _redirection(root),
         "whitelist-ips": _whitelist_ips(root),
+        "ssrf-hosts": _ssrf_hosts(root),
         "redirection-protection-domains": [
             {"domainName": (e.text or "").strip() or e.get("name") or ""}
             for e in root.findall("redirection_domain")

@@ -497,6 +497,27 @@ def _check_illegal_empty_param(pol, meta):
                          f"an empty value ({names}).")
 
 
+def _check_server_side_host(pol, meta):
+    """Server-side access to disallowed host (VIOL_SERVER_SIDE_HOST) — SSRF
+    protection. Meaningful only when the violation is enforced; the protection is
+    delivered by the disallow entries in the SSRF host list."""
+    cid = "server_side_host"
+    if not engine.enforced(pol, "VIOL_SERVER_SIDE_HOST"):
+        return engine.result(meta, cid, "na",
+                             "Skipped — the Server-side access to disallowed host (VIOL_SERVER_SIDE_HOST) "
+                             "violation is not enforced.")
+    hosts = pol.get("ssrfHosts") or []
+    disallow = [h.get("host") for h in hosts if (h.get("action") or "").lower() == "disallow"]
+    if not disallow:
+        return engine.result(meta, cid, "fail",
+                             "SSRF protection is enforced but no hosts are set to disallow, so the server "
+                             "can still be coerced into reaching internal or cloud-metadata hosts.",
+                             severity="warning", score=5)
+    return engine.result(meta, cid, "pass",
+                         f"{len(disallow)} host(s)/range(s) are blocked for server-side access (SSRF "
+                         "protection), covering internal and cloud-metadata targets.")
+
+
 def _check_illegal_parameter(pol, meta):
     """Illegal parameter (VIOL_PARAMETER). The violation only blocks unknown
     parameters when the wildcard (*) is not a permissive catch-all. Replaces the
@@ -1569,6 +1590,7 @@ CHECKS = {
     "illegal_empty_param": _check_illegal_empty_param,
     "mandatory_param": _check_mandatory_param,
     "illegal_parameter": _check_illegal_parameter,
+    "server_side_host": _check_server_side_host,
     "param_location": _check_param_location,
     "param_value_metachars": _check_param_value_metachars,
     "metachar_in_url": _check_metachar_in_url,

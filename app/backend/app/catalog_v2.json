@@ -461,6 +461,17 @@
     "risk": "Static-value parameters give the tightest possible enforcement for fields that only ever carry a known set of values. Few or no static parameters can mean the policy relies on looser value types where stricter enumeration would be safer.",
     "remediation": "Review the parameters defined as static values under Security > Policy > Parameters, and consider setting fields with a known, fixed set of values (toggles, enums) to the static value type."
   },
+  "server_side_host": {
+    "label": "Server-side access to disallowed host",
+    "violation": "VIOL_SERVER_SIDE_HOST",
+    "violation_name": "Server-side access to disallowed host",
+    "section": "Parameters",
+    "severity": "warning",
+    "score": 5.0,
+    "txt": "SSRF protection. When the Server-side access to disallowed host violation is enforced, the SSRF host list should disallow access to internal and cloud-metadata hosts. Reports how many hosts/ranges are set to disallow.",
+    "risk": "Server-Side Request Forgery lets an attacker coerce the application into making requests to internal services or cloud-metadata endpoints (e.g. 169.254.169.254) to steal credentials or reach systems that are not externally exposed. Without disallow entries the violation blocks nothing.",
+    "remediation": "Under Security > Policy > Server-Side Request Forgery, enforce the violation and add the internal/metadata hosts and ranges (RFC1918, loopback, link-local, cloud metadata) with the disallow action."
+  },
   "illegal_parameter": {
     "label": "Illegal parameter",
     "violation": "VIOL_PARAMETER",
