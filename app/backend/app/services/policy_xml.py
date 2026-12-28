@@ -404,6 +404,9 @@ def _parameters(root):
         return []
     out = []
     for e in p.findall("parameter"):
+        overrides = [{"signatureId": a.get("sig_id"),
+                      "enabled": (a.text or "").strip().lower() != "disabled"}
+                     for a in e.findall("attack_signature")]
         out.append({
             "name": e.get("name"),
             "type": e.get("type"),
@@ -415,7 +418,7 @@ def _parameters(root):
             "sensitiveParameter": _b(_txt(e, "is_sensitive", "false")),
             "performStaging": _b(_txt(e, "in_staging", "false")),
             "attackSignaturesCheck": _b(_txt(e, "check_attack_signatures", "true")),
-            "signatureOverrides": [],
+            "signatureOverrides": overrides,
         })
     return out
 

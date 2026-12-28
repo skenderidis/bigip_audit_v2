@@ -475,6 +475,73 @@ def _check_cookie_samesite(pol, meta):
                               lambda c: (c.get("insertSameSiteAttribute") or "none").lower() == "none", "SameSite")
 
 
+_PARAM_SIG_SKIP_VTYPES = ("ignore", "xml", "json", "dynamic-content", "static-content")
+
+
+def _check_param_signatures(pol, meta):
+    """Consolidated param_sig_disabled + param_star_sig_disabled +
+    param_sig_overrides. Value types whose content is not signature-scanned the
+    same way (ignore/xml/json/dynamic-content/static-content) are not counted as
+    'disabled'. The wildcard (*) parameter escalates to error (whole attack
+    surface)."""
+    cid = "param_signatures"
+    params = pol.get("parameters") or []
+    if not params:
+        return engine.result(meta, cid, "na", "Skipped — no parameters are defined on the policy.")
+
+    def sig_off(p):
+        if p.get("attackSignaturesCheck") is not False:
+            return False
+        return (p.get("valueType") or "").lower() not in _PARAM_SIG_SKIP_VTYPES
+
+    star_off = [p for p in params if p.get("name") == "*" and sig_off(p)]
+    off = [p for p in params if p.get("name") != "*" and sig_off(p)]
+    overrides = [p for p in params if p.get("signatureOverrides")]
+    ov = f" {len(overrides)} parameter(s) also carry per-entity signature overrides." if overrides else ""
+    if star_off:
+        return engine.result(meta, cid, "fail",
+                             "The wildcard (*) parameter has attack-signature checks disabled, so "
+                             "signatures are not evaluated for any parameter it matches — effectively the "
+                             f"entire parameter attack surface.{ov}",
+                             severity="error", score=20)
+    if off:
+        return engine.result(meta, cid, "fail",
+                             f"{len(off)} parameter(s) have attack-signature checks disabled, so signatures "
+                             f"are not evaluated on their values.{ov}",
+                             severity="warning", score=3)
+    if overrides:
+        return engine.result(meta, cid, "fail",
+                             f"{len(overrides)} parameter(s) have per-entity attack-signature overrides. "
+                             "Confirm the overridden (disabled) signatures are intended.",
+                             severity="info", score=0)
+    return engine.result(meta, cid, "pass",
+                         f"All {len(params)} parameter(s) have attack-signature checks enabled with no "
+                         "per-entity overrides.")
+
+
+def _check_param_staging(pol, meta):
+    """Consolidated param_staging + param_star_staging: a staged wildcard (*)
+    parameter escalates to error (covers the whole parameter attack surface)."""
+    cid = "param_staging"
+    params = pol.get("parameters") or []
+    if not params:
+        return engine.result(meta, cid, "na", "Skipped — no parameters are defined on the policy.")
+    staged = [p for p in params if p.get("performStaging")]
+    if not staged:
+        return engine.result(meta, cid, "pass",
+                             f"No parameters are in staging; all {len(params)} are actively enforced.")
+    if any(p.get("name") == "*" for p in staged):
+        return engine.result(meta, cid, "fail",
+                             "The wildcard (*) parameter is in staging, so signatures and checks are not "
+                             f"enforced for any parameter it matches ({len(staged)} parameter(s) staged in "
+                             "total) — effectively the entire parameter attack surface.",
+                             severity="error", score=20)
+    return engine.result(meta, cid, "fail",
+                         f"{len(staged)} of {len(params)} parameter(s) are in staging, so their signatures "
+                         "and checks are not yet enforced.",
+                         severity="warning", score=5)
+
+
 def _check_header_signatures(pol, meta):
     """Consolidated header_sig_disabled + header_sig_overrides. The 'cookie'
     header is skipped (cookies are evaluated by the cookie checks)."""
@@ -961,6 +1028,8 @@ CHECKS = {
     "cookie_signatures": _check_cookie_signatures,
     "cookie_staging": _check_cookie_staging,
     "header_signatures": _check_header_signatures,
+    "param_signatures": _check_param_signatures,
+    "param_staging": _check_param_staging,
     "signature_sets": _check_signature_sets,
     "signature_staging": _check_signature_staging,
     "signatures_disabled": _check_signatures_disabled,

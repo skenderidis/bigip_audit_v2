@@ -691,35 +691,14 @@ def check_urls(pol: dict, cat: dict) -> list[dict]:
 
 def check_parameters(pol: dict, cat: dict) -> list[dict]:
     out: list[dict] = []
-    star_staging = star_sig_disabled = 0
-    staging = sig_disabled = overrides = file_uploads = 0
+    # param_sig_disabled / param_star_sig_disabled / param_sig_overrides migrated to
+    # analyzer_v2 (param_signatures); param_staging / param_star_staging migrated to
+    # analyzer_v2 (param_staging).
+    file_uploads = 0
     for p in pol["parameters"]:
-        is_star = p.get("name") == "*"
         vt = (p.get("valueType") or "").lower()
-        if p.get("performStaging"):
-            if is_star: star_staging += 1
-            else:       staging += 1
-        if p.get("attackSignaturesCheck") is False and vt not in ("ignore", "xml", "json", "dynamic-content", "static-content"):
-            if is_star: star_sig_disabled += 1
-            else:       sig_disabled += 1
-        if p.get("signatureOverrides"):
-            overrides += 1
         if vt == "user-input" and p.get("dataType") == "file":
             file_uploads += 1
-    if star_staging:
-        _push(out, _emit(cat, "param_star_staging"))
-    if star_sig_disabled:
-        _push(out, _emit(cat, "param_star_sig_disabled"))
-    if staging:
-        _push(out, _emit(cat, "param_staging", f"({staging} parameter(s))"))
-    if sig_disabled:
-        _push(out, _emit(cat, "param_sig_disabled", f"({sig_disabled} parameter(s))"))
-    if overrides:
-        _push(out, _emit(cat, "param_sig_overrides", f"({overrides} parameter(s))"))
-    params = pol["parameters"]
-    if params and not (star_staging or star_sig_disabled or staging or sig_disabled):
-        _push(out, _ok(cat, "param_sig_disabled",
-                       f"All {len(params)} configured parameter(s) enforce attack-signature checks and none are left in staging."))
 
     # Only meaningful when the file-upload violation is actually enforced: a
     # policy that enforces "Disallowed file upload content" but has no File
