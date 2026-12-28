@@ -255,8 +255,7 @@ export default function PolicyDetail() {
       {/* Evidence modal */}
       {inspect && (
         <Modal title={inspect.label || 'Evidence'} onClose={() => setInspect(null)} maxWidth="max-w-xl">
-          <div className="flex items-center gap-2 mb-3">
-            <SevIcon sev={inspect.severity} />
+          <div className="mb-3">
             <span className="text-xs font-semibold tracking-wide text-gray-500 uppercase">Suggestion</span>
           </div>
           <p className="text-sm text-gray-700 mb-4">{inspect.message}</p>
