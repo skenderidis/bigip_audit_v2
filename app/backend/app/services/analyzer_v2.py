@@ -578,6 +578,39 @@ def _check_sensitive_param(pol, meta):
                          f"{len(sp)} sensitive parameter(s) ({names}) are masked in logs.")
 
 
+def _check_icap(pol, meta):
+    """Antivirus (ICAP) upload inspection. Only meaningful when the Virus Detected
+    (VIOL_VIRUS) violation is enforced."""
+    cid = "icap"
+    if not engine.enforced(pol, "VIOL_VIRUS"):
+        return engine.result(meta, cid, "na",
+                             "Skipped — the Virus detected (VIOL_VIRUS) violation is not enforced.")
+    if (pol.get("antivirus") or {}).get("inspectHttpUploads") is True:
+        return engine.result(meta, cid, "pass",
+                             "Antivirus (ICAP) inspection of HTTP uploads is enabled on the policy.")
+    return engine.result(meta, cid, "fail",
+                         "Antivirus (ICAP) inspection is disabled on the policy, so uploaded files are not "
+                         "scanned for malware.",
+                         severity="warning", score=2)
+
+
+def _check_icap_server(pol, meta):
+    """ICAP antivirus server. The ICAP server is a device-level (system) setting
+    and is not included in the policy export, so it cannot be assessed here."""
+    cid = "icap_server"
+    if not engine.enforced(pol, "VIOL_VIRUS"):
+        return engine.result(meta, cid, "na",
+                             "Skipped — the Virus detected (VIOL_VIRUS) violation is not enforced.")
+    if (pol.get("antivirus") or {}).get("inspectHttpUploads") is True:
+        return engine.result(meta, cid, "na",
+                             "Antivirus inspection is enabled, which requires a linked ICAP server. The ICAP "
+                             "server is a device-level setting not present in the policy export — verify a "
+                             "server is configured under Integrated Services > Anti-Virus Protection.")
+    return engine.result(meta, cid, "na",
+                         "Antivirus inspection is disabled on the policy (see the icap check); the ICAP "
+                         "server is a device-level setting not present in the policy export.")
+
+
 def _check_server_technologies(pol, meta):
     """Server Technologies configured — always recommended so ASM applies the
     matching signature sets."""
@@ -1397,6 +1430,8 @@ CHECKS = {
     "param_file_uploads": _check_param_file_uploads,
     "sensitive_param": _check_sensitive_param,
     "mandatory_header_missing": _check_mandatory_header_missing,
+    "icap": _check_icap,
+    "icap_server": _check_icap_server,
     "server_technologies": _check_server_technologies,
     "trusted_ips": _check_trusted_ips,
     "learningMode": _check_learning_mode,

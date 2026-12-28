@@ -340,6 +340,28 @@
     "risk": "Requests that omit headers the application requires (e.g. a header inserted by an upstream proxy) are not detected, letting direct-to-origin or malformed requests bypass expected controls.",
     "remediation": "Mark the required header(s) as mandatory under Security > Headers so the violation is enforced."
   },
+  "icap": {
+    "label": "Antivirus / ICAP",
+    "violation": "VIOL_VIRUS",
+    "violation_name": "Virus detected",
+    "section": "Overview",
+    "severity": "warning",
+    "score": 2.0,
+    "txt": "When the Virus Detected violation is enforced, reports whether antivirus (ICAP) inspection of HTTP uploads is enabled on the policy.",
+    "risk": "Uploaded files are not scanned for malware, so infected documents or executables can be delivered through the application to back-end systems or other users.",
+    "remediation": "Enable antivirus inspection and link an ICAP server under Security > Integrated Services > Anti-Virus Protection, and enforce it on file-upload parameters."
+  },
+  "icap_server": {
+    "label": "ICAP server",
+    "violation": "VIOL_VIRUS",
+    "violation_name": "Virus detected",
+    "section": "Overview",
+    "severity": "warning",
+    "score": 2.0,
+    "txt": "The ICAP antivirus server is a device-level (system) setting that is not included in the policy export, so it cannot be assessed from the policy alone — verify it manually.",
+    "risk": "Even where antivirus inspection is expected, uploads cannot be scanned without a server, so malware in uploaded files passes through uninspected.",
+    "remediation": "Configure an ICAP antivirus server under Security > Options > Application Security > Integrated Services > Anti-Virus Protection and associate it with the policy."
+  },
   "server_technologies": {
     "label": "Server Technologies",
     "violation": null,

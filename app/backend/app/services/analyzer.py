@@ -387,18 +387,7 @@ def check_overview(pol: dict, cat: dict) -> list[dict]:
 
     # brute_force / brute_force_login migrated to analyzer_v2 (brute_force check).
 
-    # Antivirus/ICAP only matters if the Virus violation is enforced.
-    if _violation_enforced(pol, "VIOL_VIRUS"):
-        av = pol["antivirus"]
-        if not av or not av.get("hostname"):
-            _push(out, _emit(cat, "icap"))
-            if av and not av.get("hostname"):
-                _push(out, _emit(cat, "icap_server"))
-        else:
-            _push(out, _ok(cat, "icap",
-                           "Antivirus/ICAP integration is configured to inspect uploaded files."))
-    else:
-        _push(out, _na(cat, "icap", "the Virus Detected (VIOL_VIRUS) violation is not enforced"))
+    # icap / icap_server — fully migrated to analyzer_v2 (icap, icap_server).
     return out
 
 
