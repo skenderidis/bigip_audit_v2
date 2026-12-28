@@ -498,6 +498,26 @@ def _check_illegal_empty_param(pol, meta):
                          severity="info", score=0)
 
 
+def _check_illegal_repeated_param(pol, meta):
+    """Illegal repeated parameter name (VIOL_PARAMETER_REPEATED): report how many
+    parameters are explicitly configured to allow a repeated name. Info."""
+    cid = "illegal_repeated_param"
+    params = pol.get("parameters") or []
+    if not params:
+        return engine.result(meta, cid, "na", "Skipped — the policy defines no parameters.")
+    allowed = [p.get("name") for p in params if p.get("allowRepeatedName") is True]
+    if not allowed:
+        return engine.result(meta, cid, "pass",
+                             f"None of the {len(params)} parameter(s) are configured to allow a repeated "
+                             "name, so the Illegal repeated parameter name violation applies to all of them.")
+    names = ", ".join(str(n) for n in allowed[:10]) + (" …" if len(allowed) > 10 else "")
+    return engine.result(meta, cid, "fail",
+                         f"{len(allowed)} of {len(params)} parameter(s) are explicitly configured to allow "
+                         f"a repeated name ({names}), so the Illegal repeated parameter name violation is not "
+                         "enforced for them.",
+                         severity="info", score=0)
+
+
 def _check_illegal_repeated_header(pol, meta):
     """Illegal repeated header (VIOL_HEADER_REPEATED): simply verify the violation
     is enabled (alarm and/or block)."""
@@ -1119,6 +1139,7 @@ CHECKS = {
     "param_staging": _check_param_staging,
     "illegal_base64": _check_illegal_base64,
     "illegal_empty_param": _check_illegal_empty_param,
+    "illegal_repeated_param": _check_illegal_repeated_param,
     "illegal_repeated_header": _check_illegal_repeated_header,
     "url_signatures": _check_url_signatures,
     "signature_sets": _check_signature_sets,

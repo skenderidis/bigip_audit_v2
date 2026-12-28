@@ -211,6 +211,7 @@ _VIOL_NAMES = {
     "VIOL_PARAMETER_VALUE_BASE64": "Illegal Base64 value",
     "VIOL_HEADER_REPEATED": "Illegal repeated header",
     "VIOL_PARAMETER_EMPTY_VALUE": "Illegal empty parameter value",
+    "VIOL_PARAMETER_REPEATED": "Illegal repeated parameter name",
 }
 
 # Which BIG-IP violation each control concerns. Controls NOT in this map are
