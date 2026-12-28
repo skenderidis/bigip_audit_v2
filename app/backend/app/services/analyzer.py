@@ -648,28 +648,12 @@ def check_signature_overview(pol: dict, cat: dict) -> list[dict]:
 
 
 def check_parameters(pol: dict, cat: dict) -> list[dict]:
-    out: list[dict] = []
-    # param_sig_disabled / param_star_sig_disabled / param_sig_overrides migrated to
-    # analyzer_v2 (param_signatures); param_staging / param_star_staging migrated to
-    # analyzer_v2 (param_staging).
-    # param_file_uploads — fully migrated to analyzer_v2 (param_file_uploads).
-
-    # Parameter protection enforced but only the wildcard (*) parameter exists —
-    # the customer intends to protect parameters but hasn't declared any explicit
-    # ones. Only meaningful when the Illegal Parameter violation is enforced.
-    params = pol["parameters"]
-    if _violation_enforced(pol, "VIOL_PARAMETER"):
-        has_star = any((p.get("name") or "") == "*" for p in params)
-        non_wild = [p for p in params if (p.get("name") or "") != "*"]
-        if has_star and not non_wild:
-            _push(out, _emit(cat, "param_non_wildcard"))
-        elif non_wild:
-            _push(out, _ok(cat, "param_non_wildcard",
-                           f"{len(non_wild)} explicit parameter(s) are declared beyond the wildcard."))
-    else:
-        _push(out, _na(cat, "param_non_wildcard",
-                       "the Illegal Parameter (VIOL_PARAMETER) violation is not enforced"))
-    return out
+    # All parameter checks — fully migrated to analyzer_v2:
+    #   param_sig_disabled / param_star_sig_disabled / param_sig_overrides -> param_signatures
+    #   param_staging / param_star_staging -> param_staging / param_star_staging
+    #   param_file_uploads -> param_file_uploads
+    #   param_non_wildcard -> illegal_parameter
+    return []
 
 
 def check_headers(pol: dict, cat: dict) -> list[dict]:
@@ -859,7 +843,7 @@ ALL_CHECKS = [
     # check_signature_sets — migrated to analyzer_v2 (signature_sets). Kept defined above.
     # check_signature_overview — migrated to analyzer_v2 (signature_staging / signatures_disabled / signatures_in_staging). Kept defined above.
     # check_urls — fully migrated to analyzer_v2 (url_staging, url_signatures).
-    check_parameters,
+    # check_parameters — fully migrated to analyzer_v2 (param_* checks, illegal_parameter).
     # check_headers — fully migrated to analyzer_v2 (maximumHttpHeaderLength, header_signatures, mandatory_header_missing).
     check_cookies,
     # check_methods — migrated to analyzer_v2 (risky-methods check; replaces count + delete).

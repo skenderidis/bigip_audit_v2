@@ -413,9 +413,9 @@
     "section": "Policy Builder",
     "severity": "warning",
     "score": 0.5,
-    "txt": "Learn New Parameters should be Selective or Always so the policy keeps learning legitimate parameters.",
-    "risk": "With parameter learning off (Never/disabled), the policy stops adding legitimate parameters, increasing false positives for valid traffic and leaving coverage to the wildcard only.",
-    "remediation": "Set parameter learning to Selective (recommended) or Always under Security > Policy Building > Learning and Blocking Settings (Parameters)."
+    "txt": "When whitelisting parameters, Learn New Parameters should be set to Always so the policy adds every legitimate parameter to the allow-list.",
+    "risk": "With parameter learning not set to Always, the policy may not add all legitimate parameters to the allow-list, increasing false positives for valid traffic and leaving coverage to the wildcard only.",
+    "remediation": "Set parameter learning to Always under Security > Policy Building > Learning and Blocking Settings (Parameters) when building a parameter allow-list."
   },
   "learnExplicitRedirectionDomains": {
     "label": "Learn redirection domains",
@@ -460,6 +460,17 @@
     "txt": "Reports how many parameters are defined with static values (value type 'static content'), where only a fixed set of enumerated values is accepted. Any other value raises the Illegal static parameter value violation.",
     "risk": "Static-value parameters give the tightest possible enforcement for fields that only ever carry a known set of values. Few or no static parameters can mean the policy relies on looser value types where stricter enumeration would be safer.",
     "remediation": "Review the parameters defined as static values under Security > Policy > Parameters, and consider setting fields with a known, fixed set of values (toggles, enums) to the static value type."
+  },
+  "illegal_parameter": {
+    "label": "Illegal parameter",
+    "violation": "VIOL_PARAMETER",
+    "violation_name": "Illegal parameter",
+    "section": "Parameters",
+    "severity": "warning",
+    "score": 5.0,
+    "txt": "When the Illegal parameter violation is enforced, it only blocks unknown parameters if the wildcard (*) parameter is not a permissive catch-all. Reports whether the policy is a strict allow-list, has a catch-all wildcard, or defines only the wildcard.",
+    "risk": "With a catch-all wildcard (*) parameter, every parameter name is accepted, so the Illegal parameter violation cannot block injected or tampered parameters. A policy that defines only the wildcard has no positive-security parameter model at all.",
+    "remediation": "Define the application's real parameters explicitly and remove the wildcard (*) parameter (or move it to blocking and out of staging) under Security > Policy > Parameters so unknown parameters are rejected."
   },
   "param_location": {
     "label": "Illegal parameter location",

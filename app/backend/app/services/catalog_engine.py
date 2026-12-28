@@ -77,6 +77,7 @@ LEGACY_MIGRATION = {
     # methods / file types / learning
     "methods_count": "methods",
     "delete_method": "methods",
+    "param_non_wildcard": "illegal_parameter",
     "file_type_star": "file_type_wildcard",
     "file_type_non_wildcard": "file_type_wildcard",
     "file_type_no_length": "file_type_length_limits",

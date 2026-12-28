@@ -497,6 +497,39 @@ def _check_illegal_empty_param(pol, meta):
                          f"an empty value ({names}).")
 
 
+def _check_illegal_parameter(pol, meta):
+    """Illegal parameter (VIOL_PARAMETER). The violation only blocks unknown
+    parameters when the wildcard (*) is not a permissive catch-all. Replaces the
+    legacy param_non_wildcard with wildcard-coexistence and staging awareness."""
+    cid = "illegal_parameter"
+    if not engine.enforced(pol, "VIOL_PARAMETER"):
+        return engine.result(meta, cid, "na",
+                             "Skipped — the Illegal parameter (VIOL_PARAMETER) violation is not enforced.")
+    params = pol.get("parameters") or []
+    star = next((p for p in params if (p.get("name") or "") == "*"), None)
+    explicit = [p for p in params if (p.get("name") or "") != "*"]
+    if not explicit and star is not None:
+        return engine.result(meta, cid, "fail",
+                             "Parameter protection is enforced but only the wildcard (*) parameter is "
+                             "defined, so every parameter name is accepted and the Illegal parameter "
+                             "violation can never block an unknown parameter.",
+                             severity="warning", score=5)
+    if star is not None:
+        staged = " and is still in staging (logged, not enforced)" if star.get("performStaging") else ""
+        return engine.result(meta, cid, "fail",
+                             f"{len(explicit)} explicit parameter(s) are defined, but the catch-all wildcard "
+                             f"(*) parameter accepts any other name{staged}, so the Illegal parameter "
+                             "violation will not block unknown parameters. Remove the wildcard (or put it in "
+                             "blocking) for strict allow-listing.",
+                             severity="info", score=0)
+    if not explicit:
+        return engine.result(meta, cid, "na",
+                             "Skipped — the policy defines no parameters.")
+    return engine.result(meta, cid, "pass",
+                         f"{len(explicit)} explicit parameter(s) are defined with no catch-all wildcard (*), "
+                         "so unknown parameters raise the Illegal parameter violation (strict allow-list).")
+
+
 def _check_param_location(pol, meta):
     """Illegal parameter location (VIOL_PARAMETER_LOCATION). If every parameter is
     Location: Any the enforcement adds nothing (info); if some restrict their
@@ -777,18 +810,17 @@ def _check_learn_host_names(pol, meta):
 
 
 def _check_learn_parameters(pol, meta):
-    """Learn New Parameters should be Selective or Always (not Never/disabled)."""
+    """Learn New Parameters should be Always when whitelisting parameters."""
     cid = "learnExplicitParameters"
     par = pol.get("policyBuilderParameter") or {}
     v = (par.get("learnExplicitParameters") or par.get("parameterLearningMode") or "").lower()
-    good = ("always" in v) or ("selective" in v) or ("violation" in v)
-    if good:
+    if "always" in v:
         return engine.result(meta, cid, "pass",
-                             f"Parameter learning is set to '{v or 'selective'}' (Selective/Always), so "
-                             "legitimate parameters are learned.")
+                             "Parameter learning is set to Always, so all legitimate parameters are learned "
+                             "into the allow-list.")
     return engine.result(meta, cid, "fail",
-                         f"Parameter learning is set to '{v or 'never'}'. It should be Selective or Always "
-                         "so the policy keeps learning legitimate parameters.",
+                         f"Parameter learning is set to '{v or 'never'}'. When whitelisting parameters it "
+                         "should be Always so the policy adds every legitimate parameter to the allow-list.",
                          severity="warning", score=0.5)
 
 
@@ -1536,6 +1568,7 @@ CHECKS = {
     "illegal_base64": _check_illegal_base64,
     "illegal_empty_param": _check_illegal_empty_param,
     "mandatory_param": _check_mandatory_param,
+    "illegal_parameter": _check_illegal_parameter,
     "param_location": _check_param_location,
     "param_value_metachars": _check_param_value_metachars,
     "metachar_in_url": _check_metachar_in_url,
