@@ -487,10 +487,9 @@ def _check_illegal_empty_param(pol, meta):
         return engine.result(meta, cid, "na", "Skipped — the policy defines no parameters.")
     allowed = [p.get("name") for p in params if p.get("allowEmptyValue") is True]
     if not allowed:
-        return engine.result(meta, cid, "fail",
+        return engine.result(meta, cid, "pass",
                              f"None of the {len(params)} parameter(s) are configured to allow an empty "
-                             "value, so the Illegal empty parameter value violation applies to all of them.",
-                             severity="info", score=0)
+                             "value, so the Illegal empty parameter value violation applies to all of them.")
     names = ", ".join(str(n) for n in allowed[:10]) + (" …" if len(allowed) > 10 else "")
     return engine.result(meta, cid, "fail",
                          f"{len(allowed)} of {len(params)} parameter(s) are explicitly configured to allow "
@@ -530,10 +529,9 @@ def _check_illegal_repeated_param(pol, meta):
         return engine.result(meta, cid, "na", "Skipped — the policy defines no parameters.")
     allowed = [p.get("name") for p in params if p.get("allowRepeatedName") is True]
     if not allowed:
-        return engine.result(meta, cid, "fail",
+        return engine.result(meta, cid, "pass",
                              f"None of the {len(params)} parameter(s) are configured to allow a repeated "
-                             "name, so the Illegal repeated parameter name violation applies to all of them.",
-                             severity="info", score=0)
+                             "name, so the Illegal repeated parameter name violation applies to all of them.")
     names = ", ".join(str(n) for n in allowed[:10]) + (" …" if len(allowed) > 10 else "")
     return engine.result(meta, cid, "fail",
                          f"{len(allowed)} of {len(params)} parameter(s) are explicitly configured to allow "
