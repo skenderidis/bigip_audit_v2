@@ -329,16 +329,27 @@
     "risk": "A parameter with attack-signature checks disabled lets injection payloads (SQLi, XSS, command injection) through in its value. Disabling signatures on the wildcard parameter removes signature protection from the entire parameter surface — one of the most severe weakenings possible.",
     "remediation": "Enable attack-signature checks on all parameters, and especially never disable them on the wildcard (*) parameter, under Security > Policy > Parameters. Review any per-entity signature overrides to confirm the disabled signatures are intended."
   },
+  "param_star_staging": {
+    "label": "Wildcard parameter in staging",
+    "violation": null,
+    "violation_name": "",
+    "section": "Parameters",
+    "severity": "error",
+    "score": 20.0,
+    "txt": "The wildcard (*) parameter is in staging. While it is staged, signatures and checks are not enforced for any parameter it matches — effectively the entire parameter attack surface.",
+    "risk": "A staged wildcard parameter suspends enforcement for every parameter the policy does not define explicitly, which is one of the most severe weakenings possible: injection payloads are logged but not blocked across the whole parameter surface.",
+    "remediation": "Once learning is complete, take the wildcard (*) parameter out of staging under Security > Policy > Parameters so its signatures and checks are enforced."
+  },
   "param_staging": {
-    "label": "Parameters in staging",
+    "label": "Specific parameters in staging",
     "violation": null,
     "violation_name": "",
     "section": "Parameters",
     "severity": "warning",
     "score": 5.0,
-    "txt": "Parameters in staging have their signatures and checks logged but not enforced. A staged wildcard (*) parameter suspends enforcement for every parameter it matches — effectively the entire parameter attack surface.",
-    "risk": "While a parameter is in staging, injection payloads in its value are logged but not blocked. A staged wildcard parameter suspends enforcement for all parameters, which is one of the most severe weakenings possible.",
-    "remediation": "Once learning is complete, take the staged parameters (especially the wildcard *) out of staging under Security > Policy > Parameters so their signatures and checks are enforced."
+    "txt": "One or more specific (non-wildcard) parameters are in staging, so their signatures and checks are logged but not enforced. The wildcard (*) parameter is assessed separately.",
+    "risk": "While a parameter is in staging, injection payloads in its value are logged but not blocked, leaving that parameter unprotected until staging ends.",
+    "remediation": "Once learning is complete, take the staged parameters out of staging under Security > Policy > Parameters so their signatures and checks are enforced."
   },
   "header_signatures": {
     "label": "Header attack-signature coverage",

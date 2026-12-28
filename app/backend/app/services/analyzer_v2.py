@@ -634,26 +634,39 @@ def _check_param_signatures(pol, meta):
                          "per-entity overrides.")
 
 
+def _check_param_star_staging(pol, meta):
+    """The wildcard (*) parameter in staging. It covers the whole parameter attack
+    surface, so it escalates to error. Specific parameters are handled by
+    param_staging."""
+    cid = "param_star_staging"
+    star = [p for p in (pol.get("parameters") or []) if p.get("name") == "*"]
+    if not star:
+        return engine.result(meta, cid, "na", "Skipped — the policy has no wildcard (*) parameter.")
+    if any(p.get("performStaging") for p in star):
+        return engine.result(meta, cid, "fail",
+                             "The wildcard (*) parameter is in staging, so signatures and checks are not "
+                             "enforced for any parameter it matches — effectively the entire parameter "
+                             "attack surface.",
+                             severity="error", score=20)
+    return engine.result(meta, cid, "pass",
+                         "The wildcard (*) parameter is actively enforced (not in staging).")
+
+
 def _check_param_staging(pol, meta):
-    """Consolidated param_staging + param_star_staging: a staged wildcard (*)
-    parameter escalates to error (covers the whole parameter attack surface)."""
+    """Specific (non-wildcard) parameters in staging. The wildcard (*) parameter
+    is handled separately by param_star_staging."""
     cid = "param_staging"
-    params = pol.get("parameters") or []
+    params = [p for p in (pol.get("parameters") or []) if p.get("name") != "*"]
     if not params:
-        return engine.result(meta, cid, "na", "Skipped — no parameters are defined on the policy.")
+        return engine.result(meta, cid, "na",
+                             "Skipped — the policy defines no specific (non-wildcard) parameters.")
     staged = [p for p in params if p.get("performStaging")]
     if not staged:
         return engine.result(meta, cid, "pass",
-                             f"No parameters are in staging; all {len(params)} are actively enforced.")
-    if any(p.get("name") == "*" for p in staged):
-        return engine.result(meta, cid, "fail",
-                             "The wildcard (*) parameter is in staging, so signatures and checks are not "
-                             f"enforced for any parameter it matches ({len(staged)} parameter(s) staged in "
-                             "total) — effectively the entire parameter attack surface.",
-                             severity="error", score=20)
+                             f"No specific parameters are in staging; all {len(params)} are actively enforced.")
     return engine.result(meta, cid, "fail",
-                         f"{len(staged)} of {len(params)} parameter(s) are in staging, so their signatures "
-                         "and checks are not yet enforced.",
+                         f"{len(staged)} of {len(params)} specific parameter(s) are in staging, so their "
+                         "signatures and checks are not yet enforced.",
                          severity="warning", score=5)
 
 
@@ -1175,6 +1188,7 @@ CHECKS = {
     "cookie_staging": _check_cookie_staging,
     "header_signatures": _check_header_signatures,
     "param_signatures": _check_param_signatures,
+    "param_star_staging": _check_param_star_staging,
     "param_staging": _check_param_staging,
     "illegal_base64": _check_illegal_base64,
     "illegal_empty_param": _check_illegal_empty_param,

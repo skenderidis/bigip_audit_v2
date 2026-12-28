@@ -56,7 +56,6 @@ LEGACY_MIGRATION = {
     # per-entity staging
     "cookie_star_staging": "cookie_staging",
     "staged_cookies": "cookie_staging",
-    "param_star_staging": "param_staging",
     "url_star_staging": "url_staging",
     # policy-wide signatures
     "sig_set_block": "signature_sets",
