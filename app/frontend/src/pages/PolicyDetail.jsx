@@ -256,12 +256,12 @@ export default function PolicyDetail() {
       {inspect && (
         <Modal title={inspect.label || 'Evidence'} onClose={() => setInspect(null)} maxWidth="max-w-xl">
           <div className="mb-3">
-            <span className="text-xs font-semibold tracking-wide text-gray-500 uppercase">Suggestion</span>
+            <span className="text-xs font-semibold tracking-wide text-gray-900 uppercase">Suggestion</span>
           </div>
           <p className="text-sm text-gray-700 mb-4">{inspect.message}</p>
           {inspect.risk && (
             <div className="mb-4">
-              <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Security risk</div>
+              <div className="text-xs font-semibold text-gray-900 uppercase tracking-wide mb-1">Security risk</div>
               <p className="text-sm text-gray-700">{inspect.risk}</p>
             </div>
           )}
@@ -277,7 +277,7 @@ export default function PolicyDetail() {
           </>)}
           {inspect.remediation && (
             <div className="mt-4">
-              <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Remediation</div>
+              <div className="text-xs font-semibold text-gray-900 uppercase tracking-wide mb-1">Remediation</div>
               <p className="text-sm text-gray-700">{inspect.remediation}</p>
             </div>
           )}
