@@ -35,6 +35,75 @@ def catalog_list() -> list[dict]:
     return [{"id": cid, **meta} for cid, meta in load_catalog().items()]
 
 
+# Legacy catalog ids (violation_list.json) that have been consolidated or renamed
+# into a v2 check, mapped to the v2 catalog id that now covers them. Legacy ids
+# whose v2 id is unchanged (e.g. url_staging, brute_force, geo_count) are matched
+# directly and need no entry here. Used to mark migrated rows on the old-catalog
+# (Settings) page even when the id changed.
+LEGACY_MIGRATION = {
+    # per-entity attack-signature coverage
+    "cookie_sig_disabled": "cookie_signatures",
+    "cookie_sig_overrides": "cookie_signatures",
+    "cookie_star_sig_disabled": "cookie_signatures",
+    "header_sig_disabled": "header_signatures",
+    "header_sig_overrides": "header_signatures",
+    "param_sig_disabled": "param_signatures",
+    "param_sig_overrides": "param_signatures",
+    "param_star_sig_disabled": "param_signatures",
+    "url_sig_disabled": "url_signatures",
+    "url_sig_overrides": "url_signatures",
+    "url_star_sig_disabled": "url_signatures",
+    # per-entity staging
+    "cookie_star_staging": "cookie_staging",
+    "staged_cookies": "cookie_staging",
+    "param_star_staging": "param_staging",
+    "url_star_staging": "url_staging",
+    # policy-wide signatures
+    "sig_set_block": "signature_sets",
+    "sig_set_alarm": "signature_sets",
+    "sig_set_learn": "signature_sets",
+    "signatureStaging": "signature_staging",
+    "placeSignaturesInStaging": "signature_staging",
+    "sig_disabled_low": "signatures_disabled",
+    "sig_disabled_medium": "signatures_disabled",
+    "sig_disabled_high": "signatures_disabled",
+    "sig_disabled_all": "signatures_disabled",
+    "sig_staging_low": "signatures_in_staging",
+    "sig_staging_medium": "signatures_in_staging",
+    "sig_staging_high": "signatures_in_staging",
+    "sig_staging_all": "signatures_in_staging",
+    # threat campaigns / brute force / host names
+    "brute_force_login": "brute_force",
+    "host_names_empty": "illegal_host_name",
+    # methods / file types / learning
+    "methods_count": "methods",
+    "delete_method": "methods",
+    "file_type_star": "file_type_wildcard",
+    "file_type_non_wildcard": "file_type_wildcard",
+    "file_type_no_length": "file_type_length_limits",
+    "learnExplicitUrls": "url_learning",
+    "learnExplicitFiletypes": "file_type_learning",
+    # consolidated feature checks
+    "data_guard_unconfigured": "data_guard",
+    "all_evasions_disabled": "evasions",
+    "evasions_disabled": "evasions",
+    "all_compliance_disabled": "http_compliance",
+    "compliance_disabled": "http_compliance",
+    "all_ipi_services_disabled": "ipi_enabled",
+    "ipi_services_disabled": "ipi_enabled",
+}
+
+
+def migration_map() -> dict:
+    """old-catalog id -> v2 catalog id, for every migrated legacy check.
+
+    Includes both same-id migrations (id present in catalog_v2) and the
+    consolidated/renamed ones in LEGACY_MIGRATION."""
+    out = {cid: cid for cid in load_catalog()}
+    out.update(LEGACY_MIGRATION)
+    return out
+
+
 # Fields a user may edit from the Catalog page.
 EDITABLE = {"label", "violation", "violation_name", "section",
             "severity", "score", "txt", "risk", "remediation", "notes"}

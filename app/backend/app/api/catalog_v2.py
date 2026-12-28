@@ -34,6 +34,14 @@ async def list_catalog_v2(user: User = Depends(get_current_user)):
     return catalog_engine.catalog_list()
 
 
+@router.get("/v2/migration-map")
+async def migration_map(user: User = Depends(get_current_user)):
+    """old-catalog id -> v2 catalog id, for every migrated legacy check
+    (same-id and consolidated/renamed). Lets the old-catalog page mark migrated
+    rows even when the id changed."""
+    return catalog_engine.migration_map()
+
+
 @router.put("/v2/{cid}")
 async def update_catalog_v2(cid: str, patch: CatalogV2Patch,
                             user: User = Depends(get_current_user)):

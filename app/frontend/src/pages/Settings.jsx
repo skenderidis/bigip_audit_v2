@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, useRef, Fragment } from 'react'
 import {
   listViolations, saveViolation, restoreViolations,
 } from '../api/violations'
-import { getCatalogV2 } from '../api/auditPolicies'
+import { getCatalogMigrationMap } from '../api/auditPolicies'
 
 // Violation Catalog editor. Files-on-disk storage via /api/settings/violations.
 // (Built as .jsx with inline icons to match this project's stack — the rest of
@@ -22,11 +22,11 @@ export default function Settings() {
   const [search, setSearch] = useState('')
   const [section, setSection] = useState('all')
   const [banner, setBanner] = useState(null)
-  const [migratedIds, setMigratedIds] = useState(() => new Set())
+  const [migrationMap, setMigrationMap] = useState(() => ({}))
   const bannerTimer = useRef(null)
 
   useEffect(() => { listViolations().then(setCatalog).catch(() => setCatalog({})) }, [])
-  useEffect(() => { getCatalogV2().then(cs => setMigratedIds(new Set(cs.map(c => c.id)))).catch(() => {}) }, [])
+  useEffect(() => { getCatalogMigrationMap().then(setMigrationMap).catch(() => {}) }, [])
   useEffect(() => () => clearTimeout(bannerTimer.current), [])
 
   function flash(msg) {
@@ -147,7 +147,8 @@ export default function Settings() {
               {rows.map(name => {
                 const sev = val(name, 'severity')
                 const isDirty = dirty.has(name)
-                const migrated = migratedIds.has(name)
+                const migratedTo = migrationMap[name]
+                const migrated = Boolean(migratedTo)
                 const inputCls = 'text-xs border border-gray-200 rounded px-2 py-1'
                 const fieldRows = [
                   { key: 'section', label: 'Section', control: (
@@ -191,8 +192,9 @@ export default function Settings() {
                             className={`w-1/5 px-3 pt-3 align-top border-t border-r border-gray-200 ${migrated ? 'bg-rose-50/60' : ''}`}>
                             <span className={`font-mono text-xs ${migrated ? 'text-rose-600 font-semibold' : 'text-gray-700'}`}>{name}</span>
                             {migrated && (
-                              <span className="mt-1 block w-fit rounded bg-rose-100 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-rose-700">
-                                Migrated → Catalog
+                              <span className="mt-1 block w-fit rounded bg-rose-100 px-1.5 py-0.5 text-[9px] font-semibold tracking-wide text-rose-700"
+                                title={`Now covered by the ${migratedTo} check in the new Catalog`}>
+                                MIGRATED → {migratedTo}
                               </span>
                             )}
                           </td>

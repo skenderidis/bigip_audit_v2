@@ -21,6 +21,7 @@ export const getPolicyConfig = (id) => api.get(`/api/audit/policies/${id}/config
 
 // New catalog (v2) — single source of truth, served by the backend.
 export const getCatalogV2 = () => api.get('/api/audit/catalog/v2').then(r => r.data)
+export const getCatalogMigrationMap = () => api.get('/api/audit/catalog/v2/migration-map').then(r => r.data)
 export const saveCatalogV2 = (cid, patch) =>
   api.put(`/api/audit/catalog/v2/${encodeURIComponent(cid)}`, patch).then(r => r.data)
 export const getPolicyReviewV2 = (id) => api.get(`/api/audit/catalog/v2/review/${id}`).then(r => r.data)
