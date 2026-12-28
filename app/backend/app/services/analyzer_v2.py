@@ -626,16 +626,21 @@ def _check_server_technologies(pol, meta):
 
 
 def _check_trusted_ips(pol, meta):
-    """Trusted IPs accelerate trusted learning. Informational."""
+    """Trusted IPs (IP Address Exceptions marked trusted for Policy Builder)
+    accelerate trusted learning. Informational."""
     cid = "trusted_ips"
     tips = pol.get("trustedIps") or []
-    if not tips:
+    # An exception only speeds trusted learning when it is marked PB-trusted;
+    # fall back to counting all entries if the flag isn't present.
+    trusted = [t for t in tips if (t.get("policyBuilderTrusted") is True)] or \
+        ([t for t in tips if "policyBuilderTrusted" not in t] if tips else [])
+    if not trusted:
         return engine.result(meta, cid, "fail",
                              "No trusted IPs are configured on the policy. Internal/QA traffic is treated "
                              "like any other, which can slow trusted learning.",
                              severity="info", score=0)
     return engine.result(meta, cid, "pass",
-                         f"{len(tips)} trusted IP(s) are configured for faster policy building.")
+                         f"{len(trusted)} trusted IP(s) are configured for faster policy building.")
 
 
 def _check_learning_mode(pol, meta):

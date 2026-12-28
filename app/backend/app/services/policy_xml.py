@@ -252,6 +252,25 @@ def _redirection(root):
     return {"redirectionProtectionEnabled": _b(_txt(r, "enabled", "false"))}
 
 
+def _whitelist_ips(root):
+    """IP Address Exceptions (<whitelist>). Each entry can be marked trusted for
+    Policy Builder; that flag is what makes it a 'trusted IP' for learning."""
+    out = []
+    for w in root.findall("whitelist"):
+        ip = _txt(w, "ip_address")
+        if not ip:
+            continue
+        out.append({
+            "ipAddress": ip,
+            "subnetMask": _txt(w, "subnet_mask"),
+            "policyBuilderTrusted": _b(_txt(w, "policy_builder_trusted", "false")),
+            "neverLog": _b(_txt(w, "never_log", "false")),
+            "neverLearn": _b(_txt(w, "never_learn", "false")),
+            "ignoreAnomalies": _b(_txt(w, "ignore_anomalies", "false")),
+        })
+    return out
+
+
 def _bf_entry(bf, enabled, url=None):
     return {
         "enabled": enabled,
@@ -619,6 +638,7 @@ def xml_to_policy(xml_bytes: bytes) -> dict:
         "antivirus": _antivirus(root),
         "ip-intelligence": _ip_intelligence(root),
         "redirection-protection": _redirection(root),
+        "whitelist-ips": _whitelist_ips(root),
         "redirection-protection-domains": [
             {"domainName": (e.text or "").strip() or e.get("name") or ""}
             for e in root.findall("redirection_domain")
