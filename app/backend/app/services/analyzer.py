@@ -220,6 +220,7 @@ _VIOL_NAMES = {
     "VIOL_PARAMETER_NAME_METACHAR": "Illegal meta character in parameter name",
     "VIOL_URL_METACHAR": "Illegal meta character in URL",
     "VIOL_HEADER_METACHAR": "Illegal meta character in header",
+    "VIOL_PARAMETER_LOCATION": "Illegal parameter location",
 }
 
 # Which BIG-IP violation each control concerns. Controls NOT in this map are

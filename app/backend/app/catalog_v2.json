@@ -461,6 +461,17 @@
     "risk": "Static-value parameters give the tightest possible enforcement for fields that only ever carry a known set of values. Few or no static parameters can mean the policy relies on looser value types where stricter enumeration would be safer.",
     "remediation": "Review the parameters defined as static values under Security > Policy > Parameters, and consider setting fields with a known, fixed set of values (toggles, enums) to the static value type."
   },
+  "param_location": {
+    "label": "Illegal parameter location",
+    "violation": "VIOL_PARAMETER_LOCATION",
+    "violation_name": "Illegal parameter location",
+    "section": "Parameters",
+    "severity": "info",
+    "score": 0.0,
+    "txt": "When the Illegal parameter location violation is enforced, reports whether any parameters restrict where they may appear. If every parameter is Location: Any, the violation can never trigger.",
+    "risk": "Pinning a parameter to its real location (query string, POST data, path) stops attackers from smuggling the same name in an unexpected location to evade value checks. With every parameter set to Any, that protection is unused.",
+    "remediation": "For parameters that always appear in a fixed location, set that location under Security > Policy > Parameters instead of leaving them as Any."
+  },
   "param_value_metachars": {
     "label": "Illegal meta character in value",
     "violation": "VIOL_PARAMETER_VALUE_METACHAR",

@@ -497,6 +497,31 @@ def _check_illegal_empty_param(pol, meta):
                          f"an empty value ({names}).")
 
 
+def _check_param_location(pol, meta):
+    """Illegal parameter location (VIOL_PARAMETER_LOCATION). If every parameter is
+    Location: Any the enforcement adds nothing (info); if some restrict their
+    location it is actively used (pass)."""
+    cid = "param_location"
+    if not engine.enforced(pol, "VIOL_PARAMETER_LOCATION"):
+        return engine.result(meta, cid, "na",
+                             "Skipped — the Illegal parameter location (VIOL_PARAMETER_LOCATION) violation "
+                             "is not enforced.")
+    params = pol.get("parameters") or []
+    if not params:
+        return engine.result(meta, cid, "na", "Skipped — the policy defines no parameters.")
+    non_any = [p.get("name") for p in params if (p.get("level") or "").lower() != "any"]
+    if not non_any:
+        return engine.result(meta, cid, "fail",
+                             f"All {len(params)} parameter(s) use Location: Any, so the Illegal parameter "
+                             "location violation can never trigger — consider pinning parameters to the "
+                             "location they actually occur in (query string, POST data, etc.).",
+                             severity="info", score=0)
+    names = ", ".join(str(n) for n in non_any[:10]) + (" …" if len(non_any) > 10 else "")
+    return engine.result(meta, cid, "pass",
+                         f"{len(non_any)} of {len(params)} parameter(s) restrict their location ({names}), "
+                         "so the Illegal parameter location violation enforces where they may appear.")
+
+
 def _check_param_value_metachars(pol, meta):
     """Illegal meta character in value (VIOL_PARAMETER_VALUE_METACHAR). User-defined
     (user-input) parameters should have value meta-character checking enabled, and
@@ -1511,6 +1536,7 @@ CHECKS = {
     "illegal_base64": _check_illegal_base64,
     "illegal_empty_param": _check_illegal_empty_param,
     "mandatory_param": _check_mandatory_param,
+    "param_location": _check_param_location,
     "param_value_metachars": _check_param_value_metachars,
     "metachar_in_url": _check_metachar_in_url,
     "metachar_in_header": _check_metachar_in_header,
