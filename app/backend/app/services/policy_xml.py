@@ -454,6 +454,9 @@ def _headers(root):
     # <header> elements are top-level siblings in the export, not under <headers>.
     out = []
     for e in root.findall("header"):
+        overrides = [{"signatureId": a.get("sig_id"),
+                      "enabled": (a.text or "").strip().lower() != "disabled"}
+                     for a in e.findall("attack_signature")]
         out.append({
             "name": e.get("name"),
             "type": e.get("type"),
@@ -462,7 +465,7 @@ def _headers(root):
             "base64Decoding": _b(_txt(e, "is_base64", "false")),
             "maskValueInLogs": _b(_txt(e, "mask_value", "false")),
             "allowRepeatedOccurrences": _b(_txt(e, "allow_repeated", "false")),
-            "signatureOverrides": [],
+            "signatureOverrides": overrides,
         })
     return out
 

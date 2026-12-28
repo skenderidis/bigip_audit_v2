@@ -769,24 +769,7 @@ def check_headers(pol: dict, cat: dict) -> list[dict]:
         _push(out, _na(cat, "mandatory_header_missing",
                        "the Mandatory Header (VIOL_MANDATORY_HEADER) violation is not enforced"))
 
-    sig_disabled = overrides = 0
-    checked = 0
-    for h in pol["headers"]:
-        if h.get("name") == "cookie":
-            continue
-        if h.get("checkSignatures") is False:
-            sig_disabled += 1
-        else:
-            checked += 1
-        if h.get("signatureOverrides"):
-            overrides += 1
-    if sig_disabled:
-        _push(out, _emit(cat, "header_sig_disabled", f"({sig_disabled} header(s))"))
-    elif checked:
-        _push(out, _ok(cat, "header_sig_disabled",
-                       f"All {checked} configured header(s) enforce attack-signature checks."))
-    if overrides:
-        _push(out, _emit(cat, "header_sig_overrides", f"({overrides} header(s))"))
+    # header_sig_disabled / header_sig_overrides migrated to analyzer_v2 (header_signatures).
     return out
 
 

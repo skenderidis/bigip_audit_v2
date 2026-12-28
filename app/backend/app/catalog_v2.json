@@ -241,6 +241,17 @@
     "risk": "Without Brute Force protection (or with it enabled but no login pages to watch), attackers can make unlimited automated login attempts, enabling password-guessing and credential-stuffing against user accounts.",
     "remediation": "Enable Brute Force protection and define the application's login page(s) under Security > Policy > Brute Force Attack Preventions / Login Pages, so repeated login attempts are detected and mitigated."
   },
+  "header_signatures": {
+    "label": "Header attack-signature coverage",
+    "violation": "VIOL_ATTACK_SIGNATURE",
+    "violation_name": "Attack signature detected",
+    "section": "Headers",
+    "severity": "warning",
+    "score": 2.0,
+    "txt": "HTTP header entities should have attack-signature checks enabled so injection and exploit payloads in header values are caught. A header with signature checks disabled — or the wildcard (*) header, which covers every header — leaves those values unchecked. Per-entity signature overrides should also be reviewed. (The 'cookie' header is evaluated by the cookie checks instead.)",
+    "risk": "A header with attack-signature checks disabled lets exploit payloads through in its value; the wildcard header disables them for every header. Per-entity overrides may silently disable signatures that would otherwise catch attacks.",
+    "remediation": "Enable attack-signature checks on all headers (especially the wildcard *) under Security > Policy > Headers, and review any per-entity signature overrides to confirm the disabled signatures are intended."
+  },
   "cookie_signatures": {
     "label": "Cookie attack-signature coverage",
     "violation": "VIOL_ATTACK_SIGNATURE",

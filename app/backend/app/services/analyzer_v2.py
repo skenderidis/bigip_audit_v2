@@ -475,6 +475,38 @@ def _check_cookie_samesite(pol, meta):
                               lambda c: (c.get("insertSameSiteAttribute") or "none").lower() == "none", "SameSite")
 
 
+def _check_header_signatures(pol, meta):
+    """Consolidated header_sig_disabled + header_sig_overrides. The 'cookie'
+    header is skipped (cookies are evaluated by the cookie checks)."""
+    cid = "header_signatures"
+    headers = [h for h in (pol.get("headers") or [])
+               if (h.get("name") or "").lower() != "cookie"]
+    if not headers:
+        return engine.result(meta, cid, "na", "Skipped — no HTTP headers are defined on the policy.")
+    star_off = [h for h in headers if h.get("name") == "*" and h.get("checkSignatures") is False]
+    off = [h for h in headers if h.get("name") != "*" and h.get("checkSignatures") is False]
+    overrides = [h for h in headers if h.get("signatureOverrides")]
+    ov = f" {len(overrides)} header(s) also carry per-entity signature overrides." if overrides else ""
+    if star_off:
+        return engine.result(meta, cid, "fail",
+                             "The wildcard (*) header has attack-signature checks disabled, so signatures "
+                             f"are not evaluated for any header it matches.{ov}",
+                             severity="warning", score=3)
+    if off:
+        return engine.result(meta, cid, "fail",
+                             f"{len(off)} header(s) have attack-signature checks disabled, so signatures "
+                             f"are not evaluated on them.{ov}",
+                             severity="warning", score=2)
+    if overrides:
+        return engine.result(meta, cid, "fail",
+                             f"{len(overrides)} header(s) have per-entity attack-signature overrides. "
+                             "Confirm the overridden (disabled) signatures are intended.",
+                             severity="info", score=0)
+    return engine.result(meta, cid, "pass",
+                         f"All {len(headers)} header(s) have attack-signature checks enabled with no "
+                         "per-entity overrides.")
+
+
 def _check_cookie_signatures(pol, meta):
     """Consolidated cookie_sig_disabled + cookie_star_sig_disabled +
     cookie_sig_overrides: attack-signature coverage on cookie entities."""
@@ -928,6 +960,7 @@ CHECKS = {
     "insertSameSiteAttribute": _check_cookie_samesite,
     "cookie_signatures": _check_cookie_signatures,
     "cookie_staging": _check_cookie_staging,
+    "header_signatures": _check_header_signatures,
     "signature_sets": _check_signature_sets,
     "signature_staging": _check_signature_staging,
     "signatures_disabled": _check_signatures_disabled,
