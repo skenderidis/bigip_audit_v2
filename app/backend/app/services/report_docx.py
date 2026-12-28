@@ -26,6 +26,7 @@ from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 
 from app.services import config_summary, analyzer, report_settings
+from app.services import analyzer_v2, catalog_engine
 
 ASSETS = os.path.join(os.path.dirname(__file__), os.pardir, "report_assets")
 TMPL_FULL = os.path.join(ASSETS, "ASM_Template.docx")
@@ -191,18 +192,109 @@ def _suggestions_table(doc, findings):
 
 
 def _findings_as_suggestions(row):
-    """Normalise analyzer findings to the legacy {severity, txt, section} shape."""
-    findings = row.findings if getattr(row, "findings", None) else analyzer.analyze_policy(row.content or {})
+    """Live security findings from the catalog-driven analyzer (analyzer_v2).
+
+    Each suggestion carries the security context the catalog defines — label,
+    risk and remediation — so the report can read as a security assessment, not
+    just a list of conditions. Dismissed (accepted-risk) controls are excluded,
+    exactly as on the policy page, so the report and the UI agree."""
+    results = catalog_engine.run(analyzer_v2.CHECKS, row.content or {})
+    dismissed = set(getattr(row, "dismissed_v2", None) or [])
     out = []
-    for f in findings or []:
-        if not isinstance(f, dict):
+    for r in results:
+        if r.get("status") not in ("error", "warning", "info"):
+            continue
+        if r.get("control") in dismissed:
             continue
         out.append({
-            "severity": f.get("severity", "info"),
-            "txt": f.get("message") or f.get("txt") or f.get("violation") or "",
-            "section": f.get("category") or f.get("section") or "Other",
+            "severity": r.get("severity", "info"),
+            "txt": r.get("message") or r.get("label") or "",
+            "label": r.get("label") or "",
+            "section": r.get("section") or r.get("category") or "Other",
+            "risk": r.get("risk") or "",
+            "remediation": r.get("remediation") or "",
+            "score": float(r.get("score") or 0),
+            "control": r.get("control"),
         })
     return out
+
+
+def _posture(suggestions):
+    """Security posture: penalty-based score (same formula as the UI),
+    letter grade and per-severity counts."""
+    penalty = sum(s.get("score") or 0 for s in suggestions)
+    score = max(0, min(100, round(100 - penalty)))
+    grade = ("A" if score >= 90 else "B" if score >= 80 else "C" if score >= 70
+             else "D" if score >= 60 else "F")
+    counts = {"error": 0, "warning": 0, "info": 0}
+    for s in suggestions:
+        counts[s.get("severity", "info")] = counts.get(s.get("severity", "info"), 0) + 1
+    return score, grade, counts
+
+
+_SEV_LABEL = {"error": "High", "warning": "Medium", "info": "Low"}
+
+
+def _security_assessment(doc, suggestions):
+    """Security-oriented assessment: a posture summary (risk-weighted score +
+    severity breakdown) followed by a prioritised findings table that spells
+    out, for every open finding, the security risk and the remediation."""
+    score, grade, counts = _posture(suggestions)
+    doc.add_heading("Security Assessment", level=3)
+    p = doc.add_paragraph()
+    p.add_run("Security posture score: ").bold = True
+    p.add_run(f"{score}/100  (Grade {grade})")
+    p = doc.add_paragraph(
+        "Findings are rated by security impact — High (error), Medium (warning) "
+        "and Low (info). Each finding states the exposure it creates and the "
+        "remediation that closes it. Accepted (dismissed) items are excluded.")
+
+    sv = _grid(doc, ["High", "Medium", "Low", "Total open"])
+    cells = sv.add_row().cells
+    cells[0].text = str(counts["error"])
+    cells[1].text = str(counts["warning"])
+    cells[2].text = str(counts["info"])
+    cells[3].text = str(counts["error"] + counts["warning"] + counts["info"])
+    doc.add_paragraph()
+
+    table = _grid(doc, ["#", "Risk", "Security Finding & Exposure", "Remediation"])
+    n = 0
+    for sev in ("error", "warning", "info"):
+        for f in suggestions:
+            if f.get("severity") != sev:
+                continue
+            n += 1
+            cells = table.add_row().cells
+            cells[0].text = str(n)
+            run = cells[1].paragraphs[0].add_run()
+            icon = _ICON.get(sev)
+            try:
+                if icon and os.path.exists(icon):
+                    run.add_picture(icon, width=Inches(0.18), height=Inches(0.18))
+            except Exception:
+                pass
+            cells[1].paragraphs[0].add_run(" " + _SEV_LABEL.get(sev, sev))
+            fp = cells[2].paragraphs[0]
+            if f.get("label"):
+                fp.add_run(_txt(f.get("label"))).bold = True
+            if f.get("txt"):
+                cells[2].add_paragraph(_txt(f.get("txt")))
+            if f.get("risk"):
+                rp = cells[2].add_paragraph()
+                rr = rp.add_run("Risk: ")
+                rr.bold = True
+                rr.italic = True
+                rp.add_run(_txt(f.get("risk")))
+            cells[3].text = _txt(f.get("remediation") or "-")
+    if n == 0:
+        cells = table.add_row().cells
+        cells[0].text = "-"
+        cells[2].text = "No open security findings — the policy passed all checks."
+    _set_col_width(table.columns[0], Cm(0.8))
+    _set_col_width(table.columns[1], Cm(2.2))
+    _set_col_width(table.columns[2], Cm(9.3))
+    _set_col_width(table.columns[3], Cm(6))
+    return table
 
 
 def _entity_list_table(doc, items, name_keys=("name",), extra=()):
@@ -387,9 +479,8 @@ def build_full_report(row) -> bytes:
         cells[2].text = str((c.get("staging", 0) or 0) + (c.get("disabled", 0) or 0))
     doc.add_paragraph()
 
-    # ---- Full suggestions table ----
-    doc.add_paragraph("The following table summarises all the recommendations for this ASM policy.")
-    _suggestions_table(doc, suggestions)
+    # ---- Security Assessment (posture + prioritised findings w/ risk) ----
+    _security_assessment(doc, suggestions)
     doc.add_paragraph()
 
     # ---- General settings ----
