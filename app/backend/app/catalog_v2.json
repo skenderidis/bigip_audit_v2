@@ -340,6 +340,94 @@
     "risk": "Requests that omit headers the application requires (e.g. a header inserted by an upstream proxy) are not detected, letting direct-to-origin or malformed requests bypass expected controls.",
     "remediation": "Mark the required header(s) as mandatory under Security > Headers so the violation is enforced."
   },
+  "server_technologies": {
+    "label": "Server Technologies",
+    "violation": null,
+    "violation_name": "",
+    "section": "Signatures",
+    "severity": "warning",
+    "score": 0.5,
+    "txt": "Reports whether Server Technologies are configured so ASM can auto-apply the signature sets most relevant to the application's stack.",
+    "risk": "Without declared server technologies, ASM cannot auto-apply the signature sets most relevant to the application's stack, so some technology-specific attacks may not be covered while irrelevant ones add noise.",
+    "remediation": "Add the server technologies in use (web server, app framework, database, OS) under Security > Policy > Server Technologies so ASM applies the matching signature sets."
+  },
+  "trusted_ips": {
+    "label": "Trusted IPs",
+    "violation": null,
+    "violation_name": "",
+    "section": "Trusted IPs",
+    "severity": "info",
+    "score": 0.0,
+    "txt": "Reports whether trusted IPs are configured. Trusted IPs accelerate trusted policy building.",
+    "risk": "Low direct security impact; it mainly affects Policy Builder behaviour. Without trusted IPs, internal/QA traffic is treated like any other, which can slow trusted learning.",
+    "remediation": "If you have known-good internal or testing sources, add them as trusted IPs under Security > Policy Building > Trusted IP Addresses to accelerate trusted learning; keep the list minimal."
+  },
+  "learningMode": {
+    "label": "Policy Builder learning mode",
+    "violation": null,
+    "violation_name": "",
+    "section": "Policy Builder",
+    "severity": "info",
+    "score": 0.0,
+    "txt": "Reports the Policy Builder learning mode. Manual keeps learned entities out of enforcement until a reviewer accepts them.",
+    "risk": "In Automatic mode the Policy Builder can enforce learned entities without review, so noisy or attacker-influenced traffic may be baked into the policy, potentially loosening protection or causing false positives.",
+    "remediation": "Set the learning mode to Manual under Security > Policy Building unless you are confident in automatic enforcement, so changes are reviewed before enforcement."
+  },
+  "learn_host_names": {
+    "label": "Learn new host names",
+    "violation": null,
+    "violation_name": "",
+    "section": "Policy Builder",
+    "severity": "warning",
+    "score": 0.5,
+    "txt": "Reports whether Learn New Host Names is enabled under the Headers learning settings.",
+    "risk": "Without learning host names, the policy's host list can drift out of date, weakening host-header validation and increasing the chance of false positives or missed legitimate hosts.",
+    "remediation": "Enable (Learn New Host Names) under Security > Policy Building > Learning and Blocking Settings (Headers)."
+  },
+  "learnExplicitParameters": {
+    "label": "Learn new parameters",
+    "violation": "VIOL_PARAMETER",
+    "violation_name": "Illegal parameter",
+    "section": "Policy Builder",
+    "severity": "warning",
+    "score": 0.5,
+    "txt": "Learn New Parameters should be Selective or Always so the policy keeps learning legitimate parameters.",
+    "risk": "With parameter learning off (Never/disabled), the policy stops adding legitimate parameters, increasing false positives for valid traffic and leaving coverage to the wildcard only.",
+    "remediation": "Set parameter learning to Selective (recommended) or Always under Security > Policy Building > Learning and Blocking Settings (Parameters)."
+  },
+  "learnExplicitRedirectionDomains": {
+    "label": "Learn redirection domains",
+    "violation": "VIOL_REDIRECT",
+    "violation_name": "Illegal redirection attempt",
+    "section": "Redirection Domains",
+    "severity": "warning",
+    "score": 1.0,
+    "txt": "When the redirect violation is enforced, redirection-domain learning should not be Always, which trusts every observed redirect target.",
+    "risk": "With Always learning, every redirect target the policy observes is added as trusted, so open-redirect attacks to attacker-controlled domains are learned into the allowed list instead of blocked.",
+    "remediation": "Set redirection-domain learning to Selective (or disable it and list the domains manually) under Security > Policy Building > Learning and Blocking Settings."
+  },
+  "redirectionProtectionEnabled": {
+    "label": "Redirection protection",
+    "violation": "VIOL_REDIRECT",
+    "violation_name": "Illegal redirection attempt",
+    "section": "Redirection Domains",
+    "severity": "warning",
+    "score": 1.0,
+    "txt": "Reports whether Illegal redirection (open-redirect) protection is enabled on the policy.",
+    "risk": "The application is exposed to open-redirect abuse, where attackers craft links that bounce users through the trusted domain to phishing or malware sites.",
+    "remediation": "Enable redirection protection and define the allowed redirection domains under Security > Headers > Redirection Protection."
+  },
+  "wildcard_domain": {
+    "label": "Wildcard redirection domain",
+    "violation": "VIOL_REDIRECT",
+    "violation_name": "Illegal redirection attempt",
+    "section": "Redirection Domains",
+    "severity": "warning",
+    "score": 1.0,
+    "txt": "When the redirect violation is enforced, a wildcard (*) redirection domain allows redirects to any domain and prevents redirection protection from enforcing.",
+    "risk": "With a wildcard redirection domain, every redirect target is trusted, so open-redirect attacks to arbitrary external sites are not blocked.",
+    "remediation": "Remove the wildcard (*) entry and list only the legitimate redirection domains under Security > Headers > Redirection Protection."
+  },
   "illegal_static_param": {
     "label": "Illegal static parameter value",
     "violation": "VIOL_PARAMETER_STATIC_VALUE",

@@ -578,6 +578,130 @@ def _check_sensitive_param(pol, meta):
                          f"{len(sp)} sensitive parameter(s) ({names}) are masked in logs.")
 
 
+def _check_server_technologies(pol, meta):
+    """Server Technologies configured — always recommended so ASM applies the
+    matching signature sets."""
+    cid = "server_technologies"
+    st = pol.get("serverTechnologies") or []
+    if not st:
+        return engine.result(meta, cid, "fail",
+                             "No Server Technologies are configured on the policy, so ASM cannot auto-apply "
+                             "the signature sets most relevant to the application's stack.",
+                             severity="warning", score=0.5)
+    return engine.result(meta, cid, "pass",
+                         f"{len(st)} server technology/technologies are configured to focus signatures.")
+
+
+def _check_trusted_ips(pol, meta):
+    """Trusted IPs accelerate trusted learning. Informational."""
+    cid = "trusted_ips"
+    tips = pol.get("trustedIps") or []
+    if not tips:
+        return engine.result(meta, cid, "fail",
+                             "No trusted IPs are configured on the policy. Internal/QA traffic is treated "
+                             "like any other, which can slow trusted learning.",
+                             severity="info", score=0)
+    return engine.result(meta, cid, "pass",
+                         f"{len(tips)} trusted IP(s) are configured for faster policy building.")
+
+
+def _check_learning_mode(pol, meta):
+    """Policy Builder learning mode — Manual keeps suggestions out of enforcement
+    until reviewed. Informational."""
+    cid = "learningMode"
+    lm = (pol.get("policyBuilder") or {}).get("learningMode") or ""
+    if lm.lower() == "manual":
+        return engine.result(meta, cid, "pass",
+                             "Policy Builder learning mode is Manual, so suggestions are not applied "
+                             "automatically.")
+    return engine.result(meta, cid, "fail",
+                         f"The Policy Builder learning mode is set to {lm or 'Automatic'}. In Automatic mode "
+                         "learned entities are enforced without review, so noisy or attacker-influenced "
+                         "traffic may be baked into the policy.",
+                         severity="info", score=0)
+
+
+def _check_learn_host_names(pol, meta):
+    """Learn New Host Names should be enabled so the host list stays current."""
+    cid = "learn_host_names"
+    val = (pol.get("policyBuilderHeader") or {}).get("valid-host-names")
+    enabled = str(val).lower() in ("true", "1", "enabled")
+    if enabled:
+        return engine.result(meta, cid, "pass", "Learn New Host Names is enabled.")
+    return engine.result(meta, cid, "fail",
+                         "Learn New Host Names is not enabled under the Headers learning settings, so the "
+                         "policy's host list can drift out of date.",
+                         severity="warning", score=0.5)
+
+
+def _check_learn_parameters(pol, meta):
+    """Learn New Parameters should be Selective or Always (not Never/disabled)."""
+    cid = "learnExplicitParameters"
+    par = pol.get("policyBuilderParameter") or {}
+    v = (par.get("learnExplicitParameters") or par.get("parameterLearningMode") or "").lower()
+    good = ("always" in v) or ("selective" in v) or ("violation" in v)
+    if good:
+        return engine.result(meta, cid, "pass",
+                             f"Parameter learning is set to '{v or 'selective'}' (Selective/Always), so "
+                             "legitimate parameters are learned.")
+    return engine.result(meta, cid, "fail",
+                         f"Parameter learning is set to '{v or 'never'}'. It should be Selective or Always "
+                         "so the policy keeps learning legitimate parameters.",
+                         severity="warning", score=0.5)
+
+
+def _check_learn_redirection_domains(pol, meta):
+    """Learn redirection domains should NOT be Always (that trusts every observed
+    domain). Only meaningful when the redirect violation is enforced."""
+    cid = "learnExplicitRedirectionDomains"
+    if not engine.enforced(pol, "VIOL_REDIRECT"):
+        return engine.result(meta, cid, "na",
+                             "Skipped — the Illegal redirect (VIOL_REDIRECT) violation is not enforced.")
+    v = ((pol.get("policyBuilderRedirection") or {}).get("learnExplicitRedirectionDomains") or "").lower()
+    if v == "always":
+        return engine.result(meta, cid, "fail",
+                             "Redirection-domain learning is set to Always, so every observed redirect "
+                             "target is trusted and added — defeating open-redirect protection.",
+                             severity="warning", score=1)
+    return engine.result(meta, cid, "pass",
+                         f"Redirection-domain learning is set to '{v or 'selective'}', so redirect targets "
+                         "are not blindly trusted.")
+
+
+def _check_redirection_protection(pol, meta):
+    """Illegal redirection (open-redirect) protection should be enabled."""
+    cid = "redirectionProtectionEnabled"
+    enabled = (pol.get("redirectionProtection") or {}).get("redirectionProtectionEnabled")
+    if enabled:
+        return engine.result(meta, cid, "pass",
+                             "Illegal redirection (open-redirect) protection is enabled on the policy.")
+    return engine.result(meta, cid, "fail",
+                         "Illegal redirection (open-redirect) protection is not enabled on the policy, "
+                         "exposing it to open-redirect abuse.",
+                         severity="warning", score=1)
+
+
+def _check_wildcard_domain(pol, meta):
+    """Wildcard (*) redirection domain. Only meaningful when the redirect
+    violation is enforced: a wildcard trusts every redirect target."""
+    cid = "wildcard_domain"
+    if not engine.enforced(pol, "VIOL_REDIRECT"):
+        return engine.result(meta, cid, "na",
+                             "Skipped — the Illegal redirect (VIOL_REDIRECT) violation is not enforced.")
+    domains = pol.get("redirectionDomains") or []
+    wildcard = any((d.get("domainName") == "*" or d.get("name") == "*") for d in domains)
+    if wildcard:
+        return engine.result(meta, cid, "fail",
+                             "A wildcard (*) redirection domain is configured, which trusts every redirect "
+                             "target and prevents redirection protection from enforcing.",
+                             severity="warning", score=1)
+    if domains:
+        return engine.result(meta, cid, "pass",
+                             f"{len(domains)} redirection domain(s) are listed with no wildcard.")
+    return engine.result(meta, cid, "pass",
+                         "No wildcard (*) redirection domain is configured.")
+
+
 def _check_illegal_static_param(pol, meta):
     """Illegal static parameter value (VIOL_PARAMETER_STATIC_VALUE): static-value
     parameters are a positive hardening feature, so the presence of any passes;
@@ -1273,6 +1397,14 @@ CHECKS = {
     "param_file_uploads": _check_param_file_uploads,
     "sensitive_param": _check_sensitive_param,
     "mandatory_header_missing": _check_mandatory_header_missing,
+    "server_technologies": _check_server_technologies,
+    "trusted_ips": _check_trusted_ips,
+    "learningMode": _check_learning_mode,
+    "learn_host_names": _check_learn_host_names,
+    "learnExplicitParameters": _check_learn_parameters,
+    "learnExplicitRedirectionDomains": _check_learn_redirection_domains,
+    "redirectionProtectionEnabled": _check_redirection_protection,
+    "wildcard_domain": _check_wildcard_domain,
     "illegal_static_param": _check_illegal_static_param,
     "illegal_repeated_param": _check_illegal_repeated_param,
     "null_multipart_param": _check_null_multipart_param,

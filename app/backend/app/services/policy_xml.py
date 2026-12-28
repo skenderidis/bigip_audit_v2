@@ -619,6 +619,11 @@ def xml_to_policy(xml_bytes: bytes) -> dict:
         "antivirus": _antivirus(root),
         "ip-intelligence": _ip_intelligence(root),
         "redirection-protection": _redirection(root),
+        "redirection-protection-domains": [
+            {"domainName": (e.text or "").strip() or e.get("name") or ""}
+            for e in root.findall("redirection_domain")
+            if (e.text or "").strip() or e.get("name")
+        ],
         "brute-force-attack-preventions": _brute_force(root),
         "login-pages": _login_pages(root),
         "login-enforcement": _login_enforcement(root),

@@ -65,6 +65,7 @@ def _normalize(raw: dict) -> dict:
         "trustedIps": _get(p, "whitelist-ips", "trustedIps", "trusted-ips", default=[]) or [],
         "sensitiveParameters": _get(p, "sensitive-parameters", "sensitiveParameters", default=[]) or [],
         "redirectionDomains": _get(p, "redirection-protection-domains", "domains", default=[]) or [],
+        "redirectionProtection": _get(p, "redirection-protection", "redirectionProtection", default={}) or {},
         "brute": _get(p, "brute-force-attack-preventions", "bruteForce", default=[]) or [],
         "loginPages": _get(p, "login-pages", "loginPages", default=[]) or [],
         "loginEnforcement": _get(p, "login-enforcement", "loginEnforcement", default={}) or {},
@@ -412,12 +413,7 @@ def check_policy_builder(pol: dict, cat: dict) -> list[dict]:
     ck = pol["policyBuilderCookie"]
     redir = pol["policyBuilderRedirection"]
 
-    lm = (pb.get("learningMode") or "")
-    if lm.lower() != "manual":
-        _push(out, _emit(cat, "learningMode", f"(currently: {_cur(lm)})"))
-    else:
-        _push(out, _ok(cat, "learningMode",
-                       "Policy Builder learning mode is Manual, so suggestions are not applied automatically."))
+    # learningMode — migrated to analyzer_v2 (learningMode).
 
     # Learn New File Types is only meaningful when Illegal File Type is blocking —
     # only recommend it then.
@@ -437,11 +433,7 @@ def check_policy_builder(pol: dict, cat: dict) -> list[dict]:
         _push(out, _emit(cat, "learnExplicitUrls", f"(currently: {_cur(v)})"))
     else:
         _push(out, _ok(cat, "learnExplicitUrls", "URL learning is Selective, so only trusted URLs are added."))
-    v = par.get("learnExplicitParameters") or par.get("parameterLearningMode") or ""
-    if v.lower() != "selective":
-        _push(out, _emit(cat, "learnExplicitParameters", f"(currently: {_cur(v)})"))
-    else:
-        _push(out, _ok(cat, "learnExplicitParameters", "Parameter learning is Selective, so only trusted parameters are added."))
+    # learnExplicitParameters — migrated to analyzer_v2 (learnExplicitParameters).
     v = ck.get("learnExplicitCookies") or ck.get("cookieLearningMode") or ""
     if v.lower() != "selective":
         _push(out, _emit(cat, "learnExplicitCookies", f"(currently: {_cur(v)})"))
@@ -456,17 +448,7 @@ def check_policy_builder(pol: dict, cat: dict) -> list[dict]:
         _push(out, _emit(cat, "parametersIntegerValue"))
     else:
         _push(out, _ok(cat, "parametersIntegerValue", "Parameters are not restricted to integer-only values."))
-    # Learn New Redirection Domains only matters when Illegal Redirect
-    # (VIOL_REDIRECT) is blocking — only recommend it then.
-    if _violation_blocking(pol, "VIOL_REDIRECT"):
-        if (redir.get("learnExplicitRedirectionDomains") or "").lower() == "always":
-            _push(out, _emit(cat, "learnExplicitRedirectionDomains"))
-        else:
-            _push(out, _ok(cat, "learnExplicitRedirectionDomains",
-                           "Redirection domains are not auto-learned (not Always), so only trusted domains are allowed."))
-    else:
-        _push(out, _na(cat, "learnExplicitRedirectionDomains",
-                       "the Illegal Redirect (VIOL_REDIRECT) violation is not blocking"))
+    # learnExplicitRedirectionDomains — migrated to analyzer_v2 (learnExplicitRedirectionDomains).
 
     tt = pb.get("trustedTrafficLoosen") or {}
     ut = pb.get("untrustedTrafficLoosen") or {}
@@ -490,12 +472,7 @@ def check_policy_builder(pol: dict, cat: dict) -> list[dict]:
         _push(out, _ok(cat, "untrusted_loosen_hours",
                        "Untrusted-traffic minimum time between samples is within the recommended range."))
 
-    # Learn New Host Names should always be enabled (per-entity header learning).
-    pbh = pol["policyBuilderHeader"]
-    if pbh.get("validHostNames") is not True:
-        _push(out, _emit(cat, "learn_host_names"))
-    else:
-        _push(out, _ok(cat, "learn_host_names", "Learn New Host Names is enabled."))
+    # learn_host_names — migrated to analyzer_v2 (learn_host_names).
     return out
 
 
@@ -759,9 +736,8 @@ def check_sensitive_parameters(pol: dict, cat: dict) -> list[dict]:
 
 
 def check_trusted_ips(pol: dict, cat: dict) -> list[dict]:
-    if not pol["trustedIps"]:
-        return [v for v in [_emit(cat, "trusted_ips")] if v]
-    return [_ok(cat, "trusted_ips", f"{len(pol['trustedIps'])} trusted IP(s) are configured for faster policy building.")]
+    # trusted_ips — fully migrated to analyzer_v2 (trusted_ips).
+    return []
 
 
 def check_ipi(pol: dict, cat: dict) -> list[dict]:
@@ -821,20 +797,8 @@ def check_file_types(pol: dict, cat: dict) -> list[dict]:
 
 
 def check_redirection_domains(pol: dict, cat: dict) -> list[dict]:
-    out: list[dict] = []
-    domains = pol["redirectionDomains"]
-    if not pol["general"].get("redirectionProtectionEnabled", True) and pol["general"]:
-        _push(out, _emit(cat, "redirectionProtectionEnabled"))
-    if _violation_enforced(pol, "VIOL_REDIRECT"):
-        wildcard = any(d.get("domainName") == "*" or d.get("name") == "*" for d in domains)
-        if wildcard:
-            _push(out, _emit(cat, "wildcard_domain"))
-        elif domains:
-            _push(out, _ok(cat, "wildcard_domain",
-                           f"{len(domains)} redirection domain(s) are listed with no wildcard."))
-    else:
-        _push(out, _na(cat, "wildcard_domain", "the Illegal Redirect (VIOL_REDIRECT) violation is not enforced"))
-    return out
+    # redirectionProtectionEnabled / wildcard_domain — fully migrated to analyzer_v2.
+    return []
 
 
 def check_geolocation(pol: dict, cat: dict) -> list[dict]:
@@ -857,11 +821,8 @@ def check_host_names(pol: dict, cat: dict) -> list[dict]:
 
 
 def check_server_technologies(pol: dict, cat: dict) -> list[dict]:
-    """Server Technologies not configured — always recommended."""
-    if not pol["serverTechnologies"]:
-        return [v for v in [_emit(cat, "server_technologies")] if v]
-    return [_ok(cat, "server_technologies",
-                f"{len(pol['serverTechnologies'])} server technology/technologies are configured to focus signatures.")]
+    # server_technologies — fully migrated to analyzer_v2 (server_technologies).
+    return []
 
 
 def check_threat_campaign(pol: dict, cat: dict) -> list[dict]:
@@ -910,13 +871,13 @@ ALL_CHECKS = [
     # check_methods — migrated to analyzer_v2 (risky-methods check; replaces count + delete).
     check_response_codes,
     # check_sensitive_parameters — fully migrated to analyzer_v2 (sensitive_param).
-    check_trusted_ips,
+    # check_trusted_ips — fully migrated to analyzer_v2 (trusted_ips).
     # check_ipi — migrated to analyzer_v2 (consolidated, alarm-aware IP Intelligence check).
     # check_file_types — fully migrated to analyzer_v2 (wildcard/allow-list, staging, length limits).
-    check_redirection_domains,
+    # check_redirection_domains — fully migrated to analyzer_v2 (redirectionProtectionEnabled, wildcard_domain).
     # check_geolocation — migrated to analyzer_v2 (new catalog). Kept defined above.
     # check_host_names — migrated to analyzer_v2 (illegal_host_name). Kept defined above.
-    check_server_technologies,
+    # check_server_technologies — fully migrated to analyzer_v2 (server_technologies).
     # check_threat_campaign — migrated to analyzer_v2 (threat_campaign). Kept defined above.
     # check_data_guard — migrated to analyzer_v2 (enabled + sensitive types + Enforce URL list).
     # check_csrf — migrated to analyzer_v2 (new catalog). Kept defined above.
