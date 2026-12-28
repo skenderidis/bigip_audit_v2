@@ -115,7 +115,7 @@ export default function ImportWizard({ onClose }) {
 
   // ── Step 1: add / validate files ──
   async function addFiles(fileList) {
-    const incoming = [...fileList].filter(f => /\.json$/i.test(f.name) || f.type === 'application/json')
+    const incoming = [...fileList].filter(f => /\.(json|xml)$/i.test(f.name) || f.type === 'application/json' || f.type === 'text/xml' || f.type === 'application/xml')
     const have = new Set(files.map(f => f.name))
     const fresh = incoming.filter(f => !have.has(f.name))   // dedupe by filename
     if (fresh.length === 0) return
@@ -123,6 +123,12 @@ export default function ImportWizard({ onClose }) {
     setFiles(prev => [...prev, ...staged])
     // validate each
     for (const s of staged) {
+      // XML (ASM policy export) is validated and converted server-side — skip
+      // the client-side JSON shape check and let the backend decide.
+      if (/\.xml$/i.test(s.name)) {
+        setFiles(prev => prev.map(x => x.key === s.key ? { ...x, status: 'ready' } : x))
+        continue
+      }
       const doc = await readJson(s.file)
       const reason = validateShape(doc)
       setFiles(prev => prev.map(x => x.key === s.key ? { ...x, status: reason ? 'invalid' : 'ready', reason: reason || undefined } : x))
@@ -227,9 +233,9 @@ export default function ImportWizard({ onClose }) {
                 onClick={() => inputRef.current?.click()}
                 className={`cursor-pointer rounded-lg border-2 border-dashed px-6 py-8 text-center transition-colors ${
                   dragOver ? 'border-blue-500 bg-blue-50' : 'border-gray-300 hover:bg-gray-50'}`}>
-                <div className="text-sm font-medium text-gray-700">Drop policy JSON files here, or click to browse</div>
-                <div className="text-xs text-gray-400 mt-1">.json — add more in multiple drops; duplicates are skipped</div>
-                <input ref={inputRef} type="file" accept="application/json,.json" multiple hidden
+                <div className="text-sm font-medium text-gray-700">Drop policy JSON or XML files here, or click to browse</div>
+                <div className="text-xs text-gray-400 mt-1">.json or .xml (ASM policy export) — add more in multiple drops; duplicates are skipped</div>
+                <input ref={inputRef} type="file" accept="application/json,.json,text/xml,application/xml,.xml" multiple hidden
                   onChange={e => { addFiles(e.target.files); e.target.value = '' }} />
               </div>
 

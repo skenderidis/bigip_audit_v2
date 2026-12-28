@@ -18,6 +18,7 @@ import SignatureSettings from './pages/SignatureSettings'
 import TemplateV2 from './pages/TemplateV2'
 import DeviceAudits from './pages/DeviceAudits'
 import LtmDetail from './pages/LtmDetail'
+import Catalog from './pages/Catalog'
 
 const queryClient = new QueryClient()
 
@@ -54,6 +55,7 @@ export default function Root() {
           <Route path="/ltm"  element={<App><DeviceAudits domain="ltm" /></App>} />
           <Route path="/ltm/:id" element={<App><LtmDetail /></App>} />
           <Route path="/templates"  element={<App><TemplateV2 /></App>} />
+          <Route path="/catalog"    element={<App><Catalog /></App>} />
           {/* v2 is the Templates page; keep the old /templates-v2 link working. */}
           <Route path="/templates-v2" element={<Navigate to="/templates" replace />} />
 

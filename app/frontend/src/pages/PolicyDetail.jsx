@@ -3,8 +3,10 @@ import { useParams, useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import { Card, PageHeader, Btn } from '../components/ui'
 import AuditTable from '../components/AuditTable'
-import { getAuditPolicy, getPolicyConfig, analyzePolicy, deleteFinding, downloadPolicySummary, downloadPolicyReport } from '../api/auditPolicies'
+import { getAuditPolicy, getPolicyConfig, analyzePolicy, deleteFinding, downloadPolicySummary, downloadPolicyReport, getPolicyReviewV2 } from '../api/auditPolicies'
 import { configScore, configGrade } from '../lib/configScore'
+
+const V2_ACTIONABLE = ['error', 'warning', 'info']
 
 // ── shared bits ──
 const DownloadIcon = () => (
@@ -26,6 +28,18 @@ const SevIcon = ({ sev }) => {
       <circle cx="12" cy="17.6" r="1.15" fill="#fff" />
     </svg>
   )
+  if (sev === 'pass') return (
+    <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" aria-label="Passed">
+      <circle cx="12" cy="12" r="10" fill="#16a34a" />
+      <path d="M7.5 12.5l3 3 6-6.5" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
+  if (sev === 'skipped') return (
+    <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" aria-label="Skipped">
+      <circle cx="12" cy="12" r="10" fill="#9ca3af" />
+      <path d="M8 12h8" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" />
+    </svg>
+  )
   return (
     <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" aria-label="Info">
       <circle cx="12" cy="12" r="10" fill="#0ea5e9" />
@@ -34,7 +48,7 @@ const SevIcon = ({ sev }) => {
     </svg>
   )
 }
-const SEV_LABEL = { error: 'Error', warning: 'Warning', info: 'Info' }
+const SEV_LABEL = { error: 'Error', warning: 'Warning', info: 'Info', pass: 'Passed', skipped: 'Skipped' }
 
 const YesNo = ({ v }) => v === true
   ? <span className="text-emerald-600 font-semibold">✓</span>
@@ -74,16 +88,32 @@ export default function PolicyDetail() {
   const [cfg, setCfg] = useState(null)
   const [tab, setTab] = useState('Overview')
   const [busy, setBusy] = useState(false)
+  const [showPassed, setShowPassed] = useState(true)
+  const [reviewV2, setReviewV2] = useState([])   // migrated (new-catalog) results
 
   const load = () => {
     getAuditPolicy(id).then(setPol).catch(() => setPol('error'))
     getPolicyConfig(id).then(setCfg).catch(() => setCfg(null))
+    getPolicyReviewV2(id).then(setReviewV2).catch(() => setReviewV2([]))
   }
   useEffect(load, [id])   // eslint-disable-line react-hooks/exhaustive-deps
 
-  const findings = (pol && pol !== 'error' ? pol.findings : null) || []
-  const counts = useMemo(() => findings.reduce((a, f) => { a[f.severity] = (a[f.severity] || 0) + 1; return a }, { error: 0, warning: 0, info: 0 }), [findings])
-  const score = useMemo(() => configScore(findings.reduce((s, f) => s + (Number(f.score) || 0), 0)), [findings])
+  // The policy review is driven ONLY by the new catalog (analyzer_v2), computed
+  // live. Legacy-analyzer findings are not shown on this page.
+  const findingRows = useMemo(
+    () => reviewV2.filter(r => V2_ACTIONABLE.includes(r.status))
+      .map(r => ({ severity: r.severity, message: r.message, category: r.category, score: r.score, violation: r.control })),
+    [reviewV2])
+  const passedChecks = useMemo(
+    () => reviewV2.filter(r => r.status === 'pass')
+      .map(r => ({ severity: 'pass', message: r.message, category: r.category })),
+    [reviewV2])
+  const skippedChecks = useMemo(
+    () => reviewV2.filter(r => r.status === 'not_applicable')
+      .map(r => ({ severity: 'skipped', message: r.message, category: r.category })),
+    [reviewV2])
+  const counts = useMemo(() => findingRows.reduce((a, f) => { a[f.severity] = (a[f.severity] || 0) + 1; return a }, { error: 0, warning: 0, info: 0 }), [findingRows])
+  const score = useMemo(() => configScore(findingRows.reduce((s, f) => s + (Number(f.score) || 0), 0)), [findingRows])
   // Only show a grade once the policy is loaded AND analyzed — otherwise the
   // empty-findings fallback (score 100) would briefly flash an "A".
   const analyzed = pol && pol !== 'error' && pol.analyzed_at != null
@@ -120,22 +150,23 @@ export default function PolicyDetail() {
       </>} />
 
       {/* top row */}
-      <div className="grid gap-4 mb-4" style={{ gridTemplateColumns: 'minmax(280px, 32%) 1fr' }}>
+      <div className="grid gap-4 mb-4" style={{ gridTemplateColumns: 'minmax(200px, 22.4%) 1fr' }}>
         {/* Overview */}
         <Card>
           <PanelHeader title="Overview" />
           <div className="p-4">
-            <div className="grid grid-cols-3 divide-x divide-gray-100 text-center mb-5">
-              <div><div className="flex items-center justify-center gap-1 text-rose-600 text-sm font-medium"><SevIcon sev="error" /> Error</div><div className="text-2xl font-bold text-gray-900 mt-1">{counts.error}</div></div>
-              <div><div className="flex items-center justify-center gap-1 text-amber-500 text-sm font-medium"><SevIcon sev="warning" /> Warning</div><div className="text-2xl font-bold text-gray-900 mt-1">{counts.warning}</div></div>
-              <div><div className="flex items-center justify-center gap-1 text-sky-500 text-sm font-medium"><SevIcon sev="info" /> Info</div><div className="text-2xl font-bold text-gray-900 mt-1">{counts.info}</div></div>
-            </div>
-            <div className="text-center">
-              <div className="text-sm text-gray-500 mb-2">Score:</div>
+            <div className="text-center mb-5">
               <div className="mx-auto rounded-2xl flex items-center justify-center" style={{ width: 160, height: 160, background: grade ? grade.bg : '#e5e7eb' }}>
                 <span className="text-white font-bold" style={{ fontSize: '5rem', lineHeight: 1 }}>{grade ? grade.g : '–'}</span>
               </div>
               <div className="text-xs text-gray-400 mt-2">{grade ? `Score: ${score}/100` : (pol === 'error' ? 'error' : pol ? 'not analyzed' : 'loading…')}</div>
+            </div>
+            <div className="grid grid-cols-2 gap-y-4 text-center">
+              <div className="border-r border-gray-100"><div className="flex items-center justify-center gap-1 text-rose-600 text-sm font-medium"><SevIcon sev="error" /> Error</div><div className="text-2xl font-bold text-gray-900 mt-1">{counts.error}</div></div>
+              <div><div className="flex items-center justify-center gap-1 text-amber-500 text-sm font-medium"><SevIcon sev="warning" /> Warning</div><div className="text-2xl font-bold text-gray-900 mt-1">{counts.warning}</div></div>
+              <div className="border-r border-gray-100 border-t pt-4"><div className="flex items-center justify-center gap-1 text-sky-500 text-sm font-medium"><SevIcon sev="info" /> Info</div><div className="text-2xl font-bold text-gray-900 mt-1">{counts.info}</div></div>
+              <div className="border-t border-gray-100 pt-4"><div className="flex items-center justify-center gap-1 text-emerald-600 text-sm font-medium"><SevIcon sev="pass" /> Passed</div><div className="text-2xl font-bold text-gray-900 mt-1">{passedChecks.length}</div></div>
+              <div className="col-span-2 border-t border-gray-100 pt-4"><div className="flex items-center justify-center gap-1 text-gray-400 text-sm font-medium"><SevIcon sev="skipped" /> Skipped</div><div className="text-2xl font-bold text-gray-900 mt-1">{skippedChecks.length}</div></div>
             </div>
           </div>
         </Card>
@@ -143,6 +174,10 @@ export default function PolicyDetail() {
         {/* Suggestions */}
         <Card>
           <PanelHeader title="Suggestions" actions={<>
+            <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-gray-500 mr-1">
+              <input type="checkbox" checked={showPassed} onChange={e => setShowPassed(e.target.checked)} className="rounded border-gray-300" />
+              Show passed &amp; skipped ({passedChecks.length + skippedChecks.length})
+            </label>
             <button onClick={rediscover} disabled={busy} className="text-sm px-3 py-1.5 rounded-md bg-gray-900 text-white hover:bg-gray-700 disabled:opacity-40 inline-flex items-center gap-1.5">
               <svg className={`w-3.5 h-3.5 ${busy ? 'animate-spin' : ''}`} fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" strokeLinecap="round" strokeLinejoin="round"><polyline points="23 4 23 10 17 10" /><polyline points="1 20 1 14 7 14" /><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15" /></svg>
               Re-Analyze
@@ -153,15 +188,16 @@ export default function PolicyDetail() {
               columns={[
                 { key: '_icon', header: '', sortable: false, cell: (r) => <SevIcon sev={r.severity} /> },
                 { key: 'message', header: 'Suggestions' },
-                { key: 'severity', header: 'Severity', cell: (r) => SEV_LABEL[r.severity] || r.severity, sortValue: (r) => ({ error: 0, warning: 1, info: 2 }[r.severity] ?? 9) },
+                { key: 'severity', header: 'Severity', cell: (r) => SEV_LABEL[r.severity] || r.severity, sortValue: (r) => ({ error: 0, warning: 1, info: 2, pass: 3, skipped: 4 }[r.severity] ?? 9) },
                 { key: 'category', header: 'Category' },
-                { key: '_del', header: '', sortable: false, align: 'right', cell: (r) => (
+                { key: '_del', header: '', sortable: false, align: 'right', cell: (r) => (r._idx == null ? null : (
                   <button onClick={() => removeFinding(r._idx)} title="Dismiss suggestion" className="text-gray-300 hover:text-rose-600">
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
                   </button>
-                ) },
+                )) },
               ]}
-              rows={findings.map((f, i) => ({ ...f, _idx: i }))} emptyText="No suggestions — not analyzed yet." />
+              rows={[...findingRows, ...(showPassed ? [...passedChecks, ...skippedChecks] : [])]}
+              emptyText="No suggestions — not analyzed yet." />
           </div>
         </Card>
       </div>

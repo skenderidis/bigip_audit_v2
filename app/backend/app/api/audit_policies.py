@@ -14,6 +14,7 @@ from app.models.user import User
 from app.models.audit_policy import AuditPolicy
 from app.schemas.audit_policy import AuditPolicyOut, AuditPolicyDetail
 from app.services import analyzer
+from app.services import policy_xml
 from app.services import config_summary
 from app.services import owasp
 from app.services import ref_store
@@ -66,13 +67,20 @@ async def upload_policy(
     user: User = Depends(get_current_user),
 ):
     raw = await file.read()
-    try:
-        doc = json.loads(raw)
-    except (json.JSONDecodeError, UnicodeDecodeError):
-        raise HTTPException(status_code=400, detail="File is not valid JSON")
+    is_xml = (file.filename or "").lower().endswith(".xml") or raw.lstrip()[:5].lower() == b"<?xml"
+    if is_xml:
+        try:
+            doc = policy_xml.xml_to_policy(raw)
+        except Exception as e:
+            raise HTTPException(status_code=400, detail=f"Could not parse ASM policy XML: {e}")
+    else:
+        try:
+            doc = json.loads(raw)
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            raise HTTPException(status_code=400, detail="File is not valid JSON or XML")
     pol = _unwrap(doc)
     if not pol:
-        raise HTTPException(status_code=400, detail="JSON does not contain a policy object")
+        raise HTTPException(status_code=400, detail="File does not contain a policy object")
 
     name = pol.get("name") or (file.filename or "uploaded-policy").rsplit(".", 1)[0]
     row = AuditPolicy(
@@ -162,8 +170,10 @@ async def analyze_one(policy_id: int, db: AsyncSession = Depends(get_db), user: 
     row = await db.get(AuditPolicy, policy_id)
     if not row:
         raise HTTPException(status_code=404, detail="Policy not found")
-    findings = analyzer.analyze_policy(row.content or {})
-    summary = analyzer.summarize(findings)
+    controls = analyzer.analyze_controls(row.content or {})
+    buckets = analyzer.split_controls(controls)
+    findings = buckets["findings"]
+    summary = analyzer.summarize(findings, controls)
     # Risk = coverage gap vs the policy's selected template (separate from the
     # configuration-quality score the findings produce). With no template, gap
     # analysis is skipped (risk = None) while config quality + OWASP still run.
@@ -182,12 +192,13 @@ async def analyze_one(policy_id: int, db: AsyncSession = Depends(get_db), user: 
     name_groups = await _name_group_ids(db)
     summary["owasp"] = owasp.summary(row.content or {}, avail, row.owasp_acks or {}, set_coverage, named_cov, name_groups)
     row.findings = findings
+    row.controls = controls
     row.analysis = summary
     row.analyzed_at = datetime.now(timezone.utc)
     await db.commit()
     await db.refresh(row)
     return {"id": row.id, "name": row.name, "template": row.template,
-            "analysis": summary, "findings": findings}
+            "analysis": summary, "findings": findings, "controls": controls}
 
 
 @router.get("/{policy_id}/config")
@@ -332,8 +343,17 @@ async def delete_finding(policy_id: int, index: int,
     findings = list(row.findings or [])
     if index < 0 or index >= len(findings):
         raise HTTPException(status_code=400, detail="Finding index out of range")
-    findings.pop(index)
-    summary = analyzer.summarize(findings)
+    removed = findings.pop(index)
+    # Keep the full controls list in step: drop the matching actionable control
+    # so the Passed/Needs-attention view and the Suggestions table stay coherent.
+    controls = list(row.controls or [])
+    for i, c in enumerate(controls):
+        if (c.get("status") in analyzer._ACTIONABLE
+                and c.get("control") == removed.get("control")
+                and c.get("message") == removed.get("message")):
+            controls.pop(i)
+            break
+    summary = analyzer.summarize(findings, controls if row.controls is not None else None)
     # Risk/gap come from the template comparison, not the findings list — carry
     # them over so dismissing a finding doesn't drop the Risk number.
     prev = row.analysis or {}
@@ -342,7 +362,8 @@ async def delete_finding(policy_id: int, index: int,
     if "gap" in prev:
         summary["gap"] = prev["gap"]
     row.findings = findings
+    row.controls = controls
     row.analysis = summary
     await db.commit()
     await db.refresh(row)
-    return {"analysis": summary, "findings": findings}
+    return {"analysis": summary, "findings": findings, "controls": controls}

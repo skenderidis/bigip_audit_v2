@@ -65,8 +65,12 @@ def _normalize(raw: dict) -> dict:
         "trustedIps": _get(p, "whitelist-ips", "trustedIps", "trusted-ips", default=[]) or [],
         "sensitiveParameters": _get(p, "sensitive-parameters", "sensitiveParameters", default=[]) or [],
         "redirectionDomains": _get(p, "redirection-protection-domains", "domains", default=[]) or [],
+        "redirectionProtection": _get(p, "redirection-protection", "redirectionProtection", default={}) or {},
+        "ssrfHosts": _get(p, "ssrf-hosts", "ssrfHosts", default=[]) or [],
+        "sessionAwareness": _get(p, "session-awareness", "sessionAwareness", default={}) or {},
         "brute": _get(p, "brute-force-attack-preventions", "bruteForce", default=[]) or [],
         "loginPages": _get(p, "login-pages", "loginPages", default=[]) or [],
+        "loginEnforcement": _get(p, "login-enforcement", "loginEnforcement", default={}) or {},
         "antivirus": _get(p, "antivirus", default={}) or {},
         "dataGuard": _get(p, "data-guard", "dataGuard", default={}) or {},
         "general": _get(p, "general", default={}) or {},
@@ -83,21 +87,251 @@ def _normalize(raw: dict) -> dict:
 # ---------------------------------------------------------------------------
 # Catalog helpers
 # ---------------------------------------------------------------------------
+#
+# Every check produces one "control result" per thing it evaluates, carrying a
+# status so the UI can show the FULL picture — not only what to fix:
+#
+#   pass            configured as recommended
+#   error/warning/  a problem, at the severity from the violation catalog
+#     info            (these three are the actionable "findings")
+#   not_applicable  the control couldn't be judged because the governing
+#                     violation isn't enforced (shown with the reason)
+#
+# A result dict:
+#   {status, control, label, category, severity, message, risk,
+#    remediation, score, na_reason, violation(=control, legacy alias)}
+# For a problem, message/risk/remediation/score/severity come from the catalog
+# entry (the same text users tune in Settings). For a pass, `message` is a
+# positive statement authored at the check site and `risk` is what the control
+# guards against. Only error/warning/info carry a non-zero score.
+
+PASS, INFO, WARN, ERROR, NA = "pass", "info", "warning", "error", "not_applicable"
+_ACTIONABLE = (ERROR, WARN, INFO)
+_SEV_STATUS = {"error": ERROR, "warning": WARN, "info": INFO}
+
+# Human-friendly control names (catalog key -> label). Missing keys fall back to
+# a title-cased key via _label().
+_LABELS = {
+    "enforcementMode": "Enforcement mode", "caseInsensitive": "Case sensitivity",
+    "brute_force": "Brute-force protection", "brute_force_login": "Brute-force login pages",
+    "icap": "Antivirus / ICAP", "icap_server": "ICAP server",
+    "learningMode": "Policy Builder learning mode",
+    "learnExplicitFiletypes": "Learn new file types", "learnExplicitUrls": "Learn new URLs",
+    "learnExplicitParameters": "Learn new parameters", "learnExplicitCookies": "Learn new cookies",
+    "parameterLearningLevel": "Parameter learning level", "parametersIntegerValue": "Integer-only parameters",
+    "learnExplicitRedirectionDomains": "Learn redirection domains",
+    "trusted_loosen_source": "Trusted-traffic sources", "trusted_loosen_hours": "Trusted-traffic sampling time",
+    "untrusted_loosen_hours": "Untrusted-traffic sampling time", "learn_host_names": "Learn new host names",
+    "blocking_enforced": "Violation enforcement", "violation_alarm_block": "Violation alarm & block",
+    "violation_alarm": "Violation alarm", "violation_block": "Violation blocking", "violation_learn": "Violation learn",
+    "evasions_disabled": "Evasion techniques", "all_evasions_disabled": "Evasion techniques",
+    "compliance_disabled": "HTTP compliance checks", "all_compliance_disabled": "HTTP compliance checks",
+    "sig_set_block": "Signature-set blocking", "sig_set_alarm": "Signature-set alarm", "sig_set_learn": "Signature-set learn",
+    "signatureStaging": "Signature staging", "placeSignaturesInStaging": "Updated-signature staging",
+    "sig_disabled_low": "Disabled signatures", "sig_disabled_medium": "Disabled signatures",
+    "sig_disabled_high": "Disabled signatures", "sig_disabled_all": "Disabled signatures",
+    "sig_staging_low": "Signatures in staging", "sig_staging_medium": "Signatures in staging",
+    "sig_staging_high": "Signatures in staging", "sig_staging_all": "Signatures in staging",
+    "url_star_staging": "Wildcard URL staging", "url_star_sig_disabled": "Wildcard URL signatures",
+    "url_staging": "URLs in staging", "url_sig_disabled": "URL signature checks", "url_sig_overrides": "URL signature overrides",
+    "param_star_staging": "Wildcard parameter staging", "param_star_sig_disabled": "Wildcard parameter signatures",
+    "param_staging": "Parameters in staging", "param_sig_disabled": "Parameter signature checks",
+    "param_sig_overrides": "Parameter signature overrides", "param_file_uploads": "File-upload parameters",
+    "param_non_wildcard": "Explicit parameters",
+    "maximumHttpHeaderLength": "Max HTTP header length", "mandatory_header_missing": "Mandatory headers",
+    "header_sig_disabled": "Header signature checks", "header_sig_overrides": "Header signature overrides",
+    "maximumCookieHeaderLength": "Max cookie header length", "enforced_cookies": "Enforced cookies",
+    "cookie_star_staging": "Wildcard cookie staging", "cookie_star_sig_disabled": "Wildcard cookie signatures",
+    "staged_cookies": "Cookies in staging", "cookie_sig_disabled": "Cookie signature checks",
+    "cookie_sig_overrides": "Cookie signature overrides", "insertSameSiteAttribute": "Cookie SameSite attribute",
+    "securedOverHttpsConnection": "Cookie Secure attribute", "accessibleOnlyThroughTheHttpProtocol": "Cookie HttpOnly attribute",
+    "delete_method": "DELETE method", "methods_count": "Allowed methods",
+    "sensitive_param": "Sensitive parameters", "trusted_ips": "Trusted IPs",
+    "ipi_enabled": "IP Intelligence", "ipi_services_disabled": "IP Intelligence categories",
+    "all_ipi_services_disabled": "IP Intelligence categories",
+    "file_type_star": "Wildcard file type", "both_file_types": "Allowed & disallowed file types",
+    "file_type_staging": "File types in staging", "file_type_non_wildcard": "Explicit file types",
+    "file_type_no_length": "File-type length limits",
+    "redirectionProtectionEnabled": "Redirection protection", "wildcard_domain": "Wildcard redirection domain",
+    "geo_count": "Geolocation enforcement", "host_names_empty": "Host names",
+    "server_technologies": "Server technologies", "threat_campaign": "Threat Campaigns",
+    "data_guard_unconfigured": "Data Guard", "csrf_unconfigured": "CSRF protection",
+}
+
+
+def _label(name: str) -> str:
+    return _LABELS.get(name) or name.replace("_", " ").replace("-", " ").strip().capitalize()
+
+
+# BIG-IP violation display names (as shown in the ASM/Advanced WAF GUI) for the
+# VIOL_* codes the analyzer reasons about. Used to tell the operator exactly
+# which violation a control maps to.
+_VIOL_NAMES = {
+    "VIOL_VIRUS": "Virus detected",
+    "VIOL_FILETYPE": "Illegal file type",
+    "VIOL_REDIRECT": "Illegal redirection attempt",
+    "VIOL_PARAMETER": "Illegal parameter",
+    "VIOL_FILE_UPLOAD": "Disallowed file upload content detected",
+    "VIOL_FILE_UPLOAD_IN_BODY": "Disallowed file upload content detected in body",
+    "VIOL_HEADER_LENGTH": "Illegal header length",
+    "VIOL_URL": "Illegal URL",
+    "VIOL_URL_LENGTH": "Illegal URL length",
+    "VIOL_QUERY_STRING_LENGTH": "Illegal query string length",
+    "VIOL_POST_DATA_LENGTH": "Illegal POST data length",
+    "VIOL_REQUEST_LENGTH": "Illegal request length",
+    "VIOL_MANDATORY_HEADER": "Mandatory HTTP header is missing",
+    "VIOL_COOKIE_LENGTH": "Illegal cookie length",
+    "VIOL_ASM_COOKIE_MODIFIED": "Modified ASM cookie",
+    "VIOL_METHOD": "Illegal method",
+    "VIOL_MALICIOUS_IP": "Access from malicious IP address",
+    "VIOL_BLACKLISTED_IP": "IP is blacklisted",
+    "VIOL_HTTP_PROTOCOL": "HTTP protocol compliance failed",
+    "VIOL_EVASION": "Evasion technique detected",
+    "VIOL_GEOLOCATION": "Access from disallowed Geolocation",
+    "VIOL_HOSTNAME": "Illegal host name",
+    "VIOL_DATA_GUARD": "Data Guard: Information leakage detected",
+    "VIOL_CSRF": "CSRF attack detected",
+    "VIOL_ATTACK_SIGNATURE": "Attack signature detected",
+    "VIOL_THREAT_CAMPAIGN": "Threat Campaign detected",
+    "VIOL_BRUTE_FORCE": "Brute Force: Maximum login attempts are exceeded",
+    "VIOL_LOGIN_URL_BYPASSED": "Login URL bypassed",
+    "VIOL_LOGIN_URL_EXPIRED": "Login URL expired",
+    "VIOL_HOSTNAME_MISMATCH": "Host name mismatch",
+    "VIOL_RATING_THREAT_DETECTED": "Violation Rating Threat detected",
+    "VIOL_RATING_NEED_EXAMINATION_DETECTED": "Violation Rating Need Examination detected",
+    "VIOL_MODIFIED_DOMAIN_COOKIE": "Modified domain cookie(s)",
+    "VIOL_XML_MALFORMED": "Malformed XML data",
+    "VIOL_JSON_MALFORMED": "Malformed JSON data",
+    "VIOL_GWT_MALFORMED": "Malformed GWT data",
+    "VIOL_GRAPHQL_MALFORMED": "Malformed GraphQL data",
+    "VIOL_JSON_SCHEMA": "JSON data does not comply with JSON schema",
+    "VIOL_JSON_FORMAT": "JSON data does not comply with format settings",
+    "VIOL_XML_FORMAT": "XML data does not comply with format settings",
+    "VIOL_XML_SCHEMA": "XML data does not comply with schema or WSDL document",
+    "VIOL_PLAINTEXT_FORMAT": "Plain text data does not comply with format settings",
+    "VIOL_GWT_FORMAT": "GWT data does not comply with format settings",
+    "VIOL_GRAPHQL_FORMAT": "GraphQL data does not comply with format settings",
+    "VIOL_PARAMETER_VALUE_BASE64": "Illegal Base64 value",
+    "VIOL_HEADER_REPEATED": "Illegal repeated header",
+    "VIOL_PARAMETER_EMPTY_VALUE": "Illegal empty parameter value",
+    "VIOL_PARAMETER_REPEATED": "Illegal repeated parameter name",
+    "VIOL_PARAMETER_MULTIPART_NULL_VALUE": "Null in multi-part parameter value",
+    "VIOL_PARAMETER_STATIC_VALUE": "Illegal static parameter value",
+    "VIOL_MANDATORY_PARAMETER": "Mandatory parameter is missing",
+    "VIOL_PARAMETER_VALUE_METACHAR": "Illegal meta character in value",
+    "VIOL_PARAMETER_NAME_METACHAR": "Illegal meta character in parameter name",
+    "VIOL_URL_METACHAR": "Illegal meta character in URL",
+    "VIOL_HEADER_METACHAR": "Illegal meta character in header",
+    "VIOL_PARAMETER_LOCATION": "Illegal parameter location",
+    "VIOL_SERVER_SIDE_HOST": "Server-side access to disallowed host",
+    "VIOL_SESSION_AWARENESS": "Access from disallowed User/Session/IP/Device ID",
+}
+
+# Which BIG-IP violation each control concerns. Controls NOT in this map are
+# policy-wide or tuning settings with no single governing violation — they go in
+# the "General" section (enforcement mode, learning, Trusted IPs, signatures…).
+_CONTROL_VIOL = {
+    "icap": "VIOL_VIRUS", "icap_server": "VIOL_VIRUS",
+    "evasions_disabled": "VIOL_EVASION", "all_evasions_disabled": "VIOL_EVASION",
+    "compliance_disabled": "VIOL_HTTP_PROTOCOL", "all_compliance_disabled": "VIOL_HTTP_PROTOCOL",
+    "maximumHttpHeaderLength": "VIOL_HEADER_LENGTH",
+    "mandatory_header_missing": "VIOL_MANDATORY_HEADER",
+    "maximumCookieHeaderLength": "VIOL_COOKIE_LENGTH",
+    "enforced_cookies": "VIOL_ASM_COOKIE_MODIFIED",
+    "delete_method": "VIOL_METHOD", "methods_count": "VIOL_METHOD",
+    "param_file_uploads": "VIOL_FILE_UPLOAD", "param_non_wildcard": "VIOL_PARAMETER",
+    "ipi_enabled": "VIOL_MALICIOUS_IP", "ipi_services_disabled": "VIOL_MALICIOUS_IP",
+    "all_ipi_services_disabled": "VIOL_MALICIOUS_IP",
+    "file_type_star": "VIOL_FILETYPE", "both_file_types": "VIOL_FILETYPE",
+    "file_type_staging": "VIOL_FILETYPE", "file_type_non_wildcard": "VIOL_FILETYPE",
+    "file_type_no_length": "VIOL_FILETYPE", "learnExplicitFiletypes": "VIOL_FILETYPE",
+    "wildcard_domain": "VIOL_REDIRECT", "redirectionProtectionEnabled": "VIOL_REDIRECT",
+    "learnExplicitRedirectionDomains": "VIOL_REDIRECT",
+    "geo_count": "VIOL_GEOLOCATION", "host_names_empty": "VIOL_HOSTNAME",
+    "data_guard_unconfigured": "VIOL_DATA_GUARD", "csrf_unconfigured": "VIOL_CSRF",
+    "brute_force": "VIOL_BRUTE_FORCE", "brute_force_login": "VIOL_BRUTE_FORCE",
+    "threat_campaign": "VIOL_THREAT_CAMPAIGN",
+    # Attack signatures — policy-level signature settings + per-entity checks.
+    "sig_set_block": "VIOL_ATTACK_SIGNATURE", "sig_set_alarm": "VIOL_ATTACK_SIGNATURE",
+    "sig_set_learn": "VIOL_ATTACK_SIGNATURE", "signatureStaging": "VIOL_ATTACK_SIGNATURE",
+    "placeSignaturesInStaging": "VIOL_ATTACK_SIGNATURE",
+    "sig_disabled_low": "VIOL_ATTACK_SIGNATURE", "sig_disabled_medium": "VIOL_ATTACK_SIGNATURE",
+    "sig_disabled_high": "VIOL_ATTACK_SIGNATURE", "sig_disabled_all": "VIOL_ATTACK_SIGNATURE",
+    "sig_staging_low": "VIOL_ATTACK_SIGNATURE", "sig_staging_medium": "VIOL_ATTACK_SIGNATURE",
+    "sig_staging_high": "VIOL_ATTACK_SIGNATURE", "sig_staging_all": "VIOL_ATTACK_SIGNATURE",
+    "url_sig_disabled": "VIOL_ATTACK_SIGNATURE", "url_sig_overrides": "VIOL_ATTACK_SIGNATURE",
+    "url_star_sig_disabled": "VIOL_ATTACK_SIGNATURE",
+    "param_sig_disabled": "VIOL_ATTACK_SIGNATURE", "param_sig_overrides": "VIOL_ATTACK_SIGNATURE",
+    "param_star_sig_disabled": "VIOL_ATTACK_SIGNATURE",
+    "header_sig_disabled": "VIOL_ATTACK_SIGNATURE", "header_sig_overrides": "VIOL_ATTACK_SIGNATURE",
+    "cookie_sig_disabled": "VIOL_ATTACK_SIGNATURE", "cookie_sig_overrides": "VIOL_ATTACK_SIGNATURE",
+    "cookie_star_sig_disabled": "VIOL_ATTACK_SIGNATURE",
+}
+
+
+def _mk(status: str, *, control: str, category: str, severity: str, message: str,
+        risk: str = "", remediation: str = "", score: float = 0.0,
+        weight: float = 0.0, na_reason: str = "") -> dict:
+    code = _CONTROL_VIOL.get(control)
+    return {
+        "status": status,
+        "control": control,
+        "label": _label(control),
+        "category": category or "Other",
+        "severity": severity,
+        "message": message,
+        "risk": risk,
+        "remediation": remediation,
+        "score": score,
+        # The control's catalog risk weight, carried on EVERY result (pass / na
+        # included, where `score` is 0) so the UI can rate importance by risk.
+        "weight": weight,
+        "na_reason": na_reason,
+        # BIG-IP violation this control maps to (None → a General/policy-wide
+        # setting). viol_enforced is filled in analyze_controls, which has the
+        # policy context. viol_name is the GUI display name.
+        "viol": code,
+        "viol_name": _VIOL_NAMES.get(code) if code else None,
+        "viol_enforced": None,
+        "violation": control,   # legacy alias (report_docx / older UI read this)
+    }
+
 
 def _emit(catalog: dict, name: str, extra_text: str = "") -> dict | None:
+    """A PROBLEM result at the catalog severity (actionable finding)."""
     v = catalog.get(name)
     if not v:
         return None
     msg = v.get("txt", "")
     if extra_text:
         msg = f"{msg} {extra_text}".strip()
-    return {
-        "category": v.get("section", "Other"),
-        "severity": v.get("severity", "info"),
-        "message": msg,
-        "violation": name,
-        "score": v.get("score", 0),
-    }
+    sev = v.get("severity", "info")
+    return _mk(_SEV_STATUS.get(sev, INFO), control=name, category=v.get("section", "Other"),
+               severity=sev, message=msg, risk=v.get("risk", ""),
+               remediation=v.get("remediation", ""), score=v.get("score", 0),
+               weight=v.get("score", 0))
+
+
+def _ok(catalog: dict, name: str, why: str, extra_text: str = "",
+        category: str | None = None) -> dict:
+    """A PASS result — the control is configured as recommended. `why` is the
+    positive statement; `risk` (what the control guards against) is carried from
+    the catalog so the UI can show what this protection buys you."""
+    v = catalog.get(name) or {}
+    msg = f"{why} {extra_text}".strip() if extra_text else why
+    return _mk(PASS, control=name, category=category or v.get("section", "Other"),
+               severity=PASS, message=msg, risk=v.get("risk", ""), score=0,
+               weight=v.get("score", 0))
+
+
+def _na(catalog: dict, name: str, reason: str, category: str | None = None) -> dict:
+    """A NOT-APPLICABLE result — the control wasn't judged (the governing
+    violation isn't enforced). The reason is shown so the gap is explained."""
+    v = catalog.get(name) or {}
+    return _mk(NA, control=name, category=category or v.get("section", "Other"),
+               severity=NA, message=f"Not evaluated — {reason}.",
+               risk=v.get("risk", ""), remediation=v.get("remediation", ""),
+               score=0, weight=v.get("score", 0), na_reason=reason)
 
 
 def _push(out: list, item: dict | None):
@@ -150,22 +384,19 @@ def check_overview(pol: dict, cat: dict) -> list[dict]:
     out: list[dict] = []
     if pol["enforcementMode"] == "transparent":
         _push(out, _emit(cat, "enforcementMode"))
+    elif pol["enforcementMode"] == "blocking":
+        _push(out, _ok(cat, "enforcementMode",
+                       "Policy is in Blocking mode, so enforced violations are actively blocked."))
+
     if pol["caseInsensitive"]:
         _push(out, _emit(cat, "caseInsensitive"))
+    else:
+        _push(out, _ok(cat, "caseInsensitive",
+                       "Policy is case-sensitive, so URLs and parameters are matched exactly."))
 
-    brute = pol["brute"]
-    if not brute:
-        _push(out, _emit(cat, "brute_force"))
-    elif not pol["loginPages"]:
-        _push(out, _emit(cat, "brute_force_login"))
+    # brute_force / brute_force_login migrated to analyzer_v2 (brute_force check).
 
-    # Antivirus/ICAP only matters if the Virus violation is enforced.
-    if _violation_enforced(pol, "VIOL_VIRUS"):
-        av = pol["antivirus"]
-        if not av or not av.get("hostname"):
-            _push(out, _emit(cat, "icap"))
-        if av and not av.get("hostname"):
-            _push(out, _emit(cat, "icap_server"))
+    # icap / icap_server — fully migrated to analyzer_v2 (icap, icap_server).
     return out
 
 
@@ -180,9 +411,7 @@ def check_policy_builder(pol: dict, cat: dict) -> list[dict]:
     ck = pol["policyBuilderCookie"]
     redir = pol["policyBuilderRedirection"]
 
-    lm = (pb.get("learningMode") or "")
-    if lm.lower() != "manual":
-        _push(out, _emit(cat, "learningMode", f"(currently: {_cur(lm)})"))
+    # learningMode — migrated to analyzer_v2 (learningMode).
 
     # Learn New File Types is only meaningful when Illegal File Type is blocking —
     # only recommend it then.
@@ -190,26 +419,34 @@ def check_policy_builder(pol: dict, cat: dict) -> list[dict]:
         v = ft.get("learnExplicitFiletypes") or ft.get("filetypesLearningMode") or ""
         if v.lower() != "always":
             _push(out, _emit(cat, "learnExplicitFiletypes", f"(currently: {_cur(v)})"))
+        else:
+            _push(out, _ok(cat, "learnExplicitFiletypes",
+                           "New file types are learned (Always), matching the enforced Illegal File Type violation."))
+    else:
+        _push(out, _na(cat, "learnExplicitFiletypes",
+                       "the Illegal File Type (VIOL_FILETYPE) violation is not blocking"))
 
     v = url.get("learnExplicitUrls") or url.get("urlLearningMode") or ""
     if v.lower() != "selective":
         _push(out, _emit(cat, "learnExplicitUrls", f"(currently: {_cur(v)})"))
-    v = par.get("learnExplicitParameters") or par.get("parameterLearningMode") or ""
-    if v.lower() != "selective":
-        _push(out, _emit(cat, "learnExplicitParameters", f"(currently: {_cur(v)})"))
+    else:
+        _push(out, _ok(cat, "learnExplicitUrls", "URL learning is Selective, so only trusted URLs are added."))
+    # learnExplicitParameters — migrated to analyzer_v2 (learnExplicitParameters).
     v = ck.get("learnExplicitCookies") or ck.get("cookieLearningMode") or ""
     if v.lower() != "selective":
         _push(out, _emit(cat, "learnExplicitCookies", f"(currently: {_cur(v)})"))
+    else:
+        _push(out, _ok(cat, "learnExplicitCookies", "Cookie learning is Selective, so only trusted cookies are added."))
     v = par.get("parameterLearningLevel") or ""
     if v.lower() != "global":
         _push(out, _emit(cat, "parameterLearningLevel", f"(currently: {_cur(v)})"))
+    else:
+        _push(out, _ok(cat, "parameterLearningLevel", "Parameter learning level is Global."))
     if par.get("parametersIntegerValue"):
         _push(out, _emit(cat, "parametersIntegerValue"))
-    # Learn New Redirection Domains only matters when Illegal Redirect
-    # (VIOL_REDIRECT) is blocking — only recommend it then.
-    if (_violation_blocking(pol, "VIOL_REDIRECT")
-            and (redir.get("learnExplicitRedirectionDomains") or "").lower() == "always"):
-        _push(out, _emit(cat, "learnExplicitRedirectionDomains"))
+    else:
+        _push(out, _ok(cat, "parametersIntegerValue", "Parameters are not restricted to integer-only values."))
+    # learnExplicitRedirectionDomains — migrated to analyzer_v2 (learnExplicitRedirectionDomains).
 
     tt = pb.get("trustedTrafficLoosen") or {}
     ut = pb.get("untrustedTrafficLoosen") or {}
@@ -217,24 +454,46 @@ def check_policy_builder(pol: dict, cat: dict) -> list[dict]:
     # show only when it differs from the recommended 100.
     if isinstance(ut.get("differentSources"), int) and ut["differentSources"] != 100:
         _push(out, _emit(cat, "trusted_loosen_source", f"(currently: {ut['differentSources']})"))
+    elif isinstance(ut.get("differentSources"), int):
+        _push(out, _ok(cat, "trusted_loosen_source",
+                       "Untrusted-traffic loosening requires 100 different sources before a change is applied."))
     if isinstance(tt.get("minHoursBetweenSamples"), int) and tt["minHoursBetweenSamples"] != 0:
         _push(out, _emit(cat, "trusted_loosen_hours", f"(currently: {tt['minHoursBetweenSamples']} hour(s))"))
+    elif isinstance(tt.get("minHoursBetweenSamples"), int):
+        _push(out, _ok(cat, "trusted_loosen_hours", "Trusted-traffic minimum time between samples is 0 hours."))
     # Only recommend when the untrusted time isn't already 1 hour or 30 minutes.
     uh = ut.get("minHoursBetweenSamples")
     if isinstance(uh, (int, float)) and not isinstance(uh, bool) and uh not in (1, 0.5):
         cur = f"{int(round(uh * 60))} min" if uh < 1 else f"{uh:g} hour(s)"
         _push(out, _emit(cat, "untrusted_loosen_hours", f"(currently: {cur})"))
+    elif isinstance(uh, (int, float)) and not isinstance(uh, bool):
+        _push(out, _ok(cat, "untrusted_loosen_hours",
+                       "Untrusted-traffic minimum time between samples is within the recommended range."))
 
-    # Learn New Host Names should always be enabled (per-entity header learning).
-    pbh = pol["policyBuilderHeader"]
-    if pbh.get("validHostNames") is not True:
-        _push(out, _emit(cat, "learn_host_names"))
+    # learn_host_names — migrated to analyzer_v2 (learn_host_names).
     return out
 
 
 def check_blocking_settings(pol: dict, cat: dict) -> list[dict]:
     out: list[dict] = []
     transparent = pol["enforcementMode"] == "transparent"
+
+    # Aggregate pass: how many violations actually alarm AND block (or sit at the
+    # policy default, which counts as enforced). Gives execs a headline number;
+    # the per-violation problems below are the drill-down.
+    bs = [v for v in pol["blockingSettings"] if isinstance(v, dict)]
+    enforced = 0
+    for v in bs:
+        has_block = v.get("block") is True or ("block" not in v and v.get("name"))
+        has_alarm = v.get("alarm") is True or ("alarm" not in v and v.get("name"))
+        if has_block and has_alarm:
+            enforced += 1
+    if bs and enforced:
+        _push(out, _mk(PASS, control="blocking_enforced", category="Blocking Settings",
+                       severity=PASS,
+                       message=f"{enforced} of {len(bs)} violations alarm and block when triggered.",
+                       risk="Violations that neither alarm nor block let the matching attack through without a trace."))
+
     for v in pol["blockingSettings"]:
         name = v.get("name") or v.get("description") or "violation"
         # There is no `enabled` flag on a violation — only block / alarm / learn,
@@ -278,7 +537,7 @@ def check_blocking_settings(pol: dict, cat: dict) -> list[dict]:
 def check_evasions(pol: dict, cat: dict) -> list[dict]:
     out: list[dict] = []
     if not _violation_enforced(pol, "VIOL_EVASION"):
-        return out
+        return [_na(cat, "evasions_disabled", "the Evasion Technique (VIOL_EVASION) violation is not enforced")]
     evasions = pol["evasions"]
     if not evasions:
         return out
@@ -286,15 +545,18 @@ def check_evasions(pol: dict, cat: dict) -> list[dict]:
     disabled = sum(1 for e in evasions if e.get("enabled") is False)
     if 0 < disabled < total and disabled >= total / 2:
         _push(out, _emit(cat, "evasions_disabled", f"({disabled}/{total} disabled)"))
-    if disabled == total:
+    elif disabled == total:
         _push(out, _emit(cat, "all_evasions_disabled"))
+    else:
+        _push(out, _ok(cat, "evasions_disabled",
+                       f"All {total} evasion-technique checks are enabled."))
     return out
 
 
 def check_compliance(pol: dict, cat: dict) -> list[dict]:
     out: list[dict] = []
     if not _violation_enforced(pol, "VIOL_HTTP_PROTOCOL"):
-        return out
+        return [_na(cat, "compliance_disabled", "the HTTP Compliance (VIOL_HTTP_PROTOCOL) violation is not enforced")]
     protos = pol["httpProtocols"]
     if not protos:
         return out
@@ -302,21 +564,34 @@ def check_compliance(pol: dict, cat: dict) -> list[dict]:
     disabled = sum(1 for e in protos if e.get("enabled") is False)
     if 0 < disabled < total and disabled >= total / 2:
         _push(out, _emit(cat, "compliance_disabled", f"({disabled}/{total} disabled)"))
-    if disabled == total:
+    elif disabled == total:
         _push(out, _emit(cat, "all_compliance_disabled"))
+    else:
+        _push(out, _ok(cat, "compliance_disabled",
+                       f"All {total} HTTP-compliance checks are enabled."))
     return out
 
 
 def check_signature_sets(pol: dict, cat: dict) -> list[dict]:
     out: list[dict] = []
-    for s in pol["signatureSets"]:
+    sets = pol["signatureSets"]
+    any_block = any_alarm = False
+    for s in sets:
         name = s.get("name") or ""
         if s.get("block") is False:
             _push(out, _emit(cat, "sig_set_block", f"({name})"))
+        else:
+            any_block = True
         if s.get("alarm") is False:
             _push(out, _emit(cat, "sig_set_alarm", f"({name})"))
+        else:
+            any_alarm = True
         if s.get("learn") is False:
             _push(out, _emit(cat, "sig_set_learn", f"({name})"))
+    if sets and any_block and any_alarm:
+        _push(out, _mk(PASS, control="sig_set_block", category="Signatures", severity=PASS,
+                       message=f"{len(sets)} attack-signature set(s) configured, alarming and blocking on matches.",
+                       risk="Attack-signature sets that only learn or alarm let known-exploit traffic through."))
     return out
 
 
@@ -336,6 +611,9 @@ def check_signature_overview(pol: dict, cat: dict) -> list[dict]:
     # enabled; recommend it then.
     elif settings_ss.get("signatureStaging") is True and settings_ss.get("placeSignaturesInStaging") is not True:
         _push(out, _emit(cat, "placeSignaturesInStaging"))
+    elif settings_ss.get("signatureStaging") is True:
+        _push(out, _ok(cat, "signatureStaging",
+                       "Signature staging is enabled and updated rules are retained in staging."))
 
     sigs = pol["signatures"]
     if not sigs:
@@ -344,184 +622,86 @@ def check_signature_overview(pol: dict, cat: dict) -> list[dict]:
     disabled = sum(1 for s in sigs if s.get("enabled") is False)
     staging = sum(1 for s in sigs if s.get("performStaging") is True)
 
-    if 0 < disabled < 10:
+    if disabled and disabled == total:
+        _push(out, _emit(cat, "sig_disabled_all"))
+    elif 0 < disabled < 10:
         _push(out, _emit(cat, "sig_disabled_low", f"({disabled} disabled)"))
     elif 10 <= disabled < 30:
         _push(out, _emit(cat, "sig_disabled_medium", f"({disabled} disabled)"))
     elif 30 <= disabled < total:
         _push(out, _emit(cat, "sig_disabled_high", f"({disabled} disabled)"))
-    if disabled and disabled == total:
-        _push(out, _emit(cat, "sig_disabled_all"))
+    else:
+        _push(out, _ok(cat, "sig_disabled_low", f"All {total} attack signatures are enabled."))
 
-    if 0 < staging < 10:
+    if staging and staging == total:
+        _push(out, _emit(cat, "sig_staging_all"))
+    elif 0 < staging < 10:
         _push(out, _emit(cat, "sig_staging_low", f"({staging} in staging)"))
     elif 10 <= staging < 30:
         _push(out, _emit(cat, "sig_staging_medium", f"({staging} in staging)"))
     elif 30 <= staging < total:
         _push(out, _emit(cat, "sig_staging_high", f"({staging} in staging)"))
-    if staging and staging == total:
-        _push(out, _emit(cat, "sig_staging_all"))
+    else:
+        _push(out, _ok(cat, "sig_staging_low", "No attack signatures are left in staging (all are enforced)."))
     return out
 
 
-def check_urls(pol: dict, cat: dict) -> list[dict]:
-    out: list[dict] = []
-    star_staging = star_sig_disabled = 0
-    staging = sig_disabled = overrides = 0
-    for u in pol["urls"]:
-        is_star = u.get("name") == "*"
-        if u.get("performStaging"):
-            if is_star: star_staging += 1
-            else:       staging += 1
-        if u.get("attackSignaturesCheck") is False:
-            if is_star: star_sig_disabled += 1
-            else:       sig_disabled += 1
-        if u.get("signatureOverrides"):
-            overrides += 1
-    if star_staging:
-        _push(out, _emit(cat, "url_star_staging"))
-    if star_sig_disabled:
-        _push(out, _emit(cat, "url_star_sig_disabled"))
-    if staging:
-        _push(out, _emit(cat, "url_staging", f"({staging} URL(s))"))
-    if sig_disabled:
-        _push(out, _emit(cat, "url_sig_disabled", f"({sig_disabled} URL(s))"))
-    if overrides:
-        _push(out, _emit(cat, "url_sig_overrides", f"({overrides} URL(s))"))
-    return out
+# check_urls fully migrated to analyzer_v2:
+#   url_staging / url_star_staging           -> url_staging
+#   url_sig_disabled / url_star_sig_disabled / url_sig_overrides -> url_signatures
 
 
 def check_parameters(pol: dict, cat: dict) -> list[dict]:
-    out: list[dict] = []
-    star_staging = star_sig_disabled = 0
-    staging = sig_disabled = overrides = file_uploads = 0
-    for p in pol["parameters"]:
-        is_star = p.get("name") == "*"
-        vt = (p.get("valueType") or "").lower()
-        if p.get("performStaging"):
-            if is_star: star_staging += 1
-            else:       staging += 1
-        if p.get("attackSignaturesCheck") is False and vt not in ("ignore", "xml", "json", "dynamic-content", "static-content"):
-            if is_star: star_sig_disabled += 1
-            else:       sig_disabled += 1
-        if p.get("signatureOverrides"):
-            overrides += 1
-        if vt == "user-input" and p.get("dataType") == "file":
-            file_uploads += 1
-    if star_staging:
-        _push(out, _emit(cat, "param_star_staging"))
-    if star_sig_disabled:
-        _push(out, _emit(cat, "param_star_sig_disabled"))
-    if staging:
-        _push(out, _emit(cat, "param_staging", f"({staging} parameter(s))"))
-    if sig_disabled:
-        _push(out, _emit(cat, "param_sig_disabled", f"({sig_disabled} parameter(s))"))
-    if overrides:
-        _push(out, _emit(cat, "param_sig_overrides", f"({overrides} parameter(s))"))
-    # Only meaningful when the file-upload violation is actually enforced: a
-    # policy that enforces "Disallowed file upload content" but has no File
-    # Upload parameters has nothing for ASM to inspect.
-    if not file_uploads and _violation_enforced(pol, "VIOL_FILE_UPLOAD", "VIOL_FILE_UPLOAD_IN_BODY"):
-        _push(out, _emit(cat, "param_file_uploads"))
-
-    # Parameter protection enforced but only the wildcard (*) parameter exists —
-    # the customer intends to protect parameters but hasn't declared any explicit
-    # ones. Only meaningful when the Illegal Parameter violation is enforced.
-    if _violation_enforced(pol, "VIOL_PARAMETER"):
-        params = pol["parameters"]
-        has_star = any((p.get("name") or "") == "*" for p in params)
-        non_wild = [p for p in params if (p.get("name") or "") != "*"]
-        if has_star and not non_wild:
-            _push(out, _emit(cat, "param_non_wildcard"))
-    return out
+    # All parameter checks — fully migrated to analyzer_v2:
+    #   param_sig_disabled / param_star_sig_disabled / param_sig_overrides -> param_signatures
+    #   param_staging / param_star_staging -> param_staging / param_star_staging
+    #   param_file_uploads -> param_file_uploads
+    #   param_non_wildcard -> illegal_parameter
+    return []
 
 
 def check_headers(pol: dict, cat: dict) -> list[dict]:
-    out: list[dict] = []
-    hs = pol["headerSettings"]
-    max_hlen = hs.get("maximumHttpHeaderLength")
-    if max_hlen in (None, 0, "any") and _violation_enforced(pol, "VIOL_HEADER_LENGTH"):
-        _push(out, _emit(cat, "maximumHttpHeaderLength"))
-
-    # Mandatory-header violation enforced but no header is marked mandatory —
-    # there is nothing for ASM to require.
-    if _violation_enforced(pol, "VIOL_MANDATORY_HEADER"):
-        if not any(h.get("mandatory") is True for h in pol["headers"]):
-            _push(out, _emit(cat, "mandatory_header_missing"))
-
-    sig_disabled = overrides = 0
-    for h in pol["headers"]:
-        if h.get("name") == "cookie":
-            continue
-        if h.get("checkSignatures") is False:
-            sig_disabled += 1
-        if h.get("signatureOverrides"):
-            overrides += 1
-    if sig_disabled:
-        _push(out, _emit(cat, "header_sig_disabled", f"({sig_disabled} header(s))"))
-    if overrides:
-        _push(out, _emit(cat, "header_sig_overrides", f"({overrides} header(s))"))
-    return out
+    # maximumHttpHeaderLength, header_sig_disabled / header_sig_overrides and
+    # mandatory_header_missing — fully migrated to analyzer_v2.
+    return []
 
 
 def check_cookies(pol: dict, cat: dict) -> list[dict]:
     out: list[dict] = []
     cookies = pol["cookies"]
-    cs = pol["cookieSettings"]
-    if cs.get("maximumCookieHeaderLength") in (None, 0, "any") and _violation_enforced(pol, "VIOL_COOKIE_LENGTH"):
-        _push(out, _emit(cat, "maximumCookieHeaderLength"))
+    # maximumCookieHeaderLength — migrated to analyzer_v2 (new catalog).
 
     enforced = [c for c in cookies if (c.get("type") or "").lower() == "enforced" or (c.get("enforcementType") or "").lower() == "enforced"]
-    if not enforced and _violation_enforced(pol, "VIOL_ASM_COOKIE_MODIFIED"):
-        _push(out, _emit(cat, "enforced_cookies"))
+    if _violation_enforced(pol, "VIOL_ASM_COOKIE_MODIFIED"):
+        if not enforced:
+            _push(out, _emit(cat, "enforced_cookies"))
+        else:
+            _push(out, _ok(cat, "enforced_cookies",
+                           f"{len(enforced)} enforced cookie(s) are protected against tampering."))
+    else:
+        _push(out, _na(cat, "enforced_cookies",
+                       "the Modified ASM Cookie (VIOL_ASM_COOKIE_MODIFIED) violation is not enforced"))
 
-    staging = sig_disabled = overrides = 0
-    star_staging = star_sig_disabled = 0
-    same_site = secure = http_only = 0
-    for c in cookies:
-        is_star = c.get("name") == "*"
-        if c.get("performStaging"):
-            if is_star: star_staging += 1
-            else:       staging += 1
-        if c.get("attackSignaturesCheck") is False:
-            if is_star: star_sig_disabled += 1
-            else:       sig_disabled += 1
-        if c.get("signatureOverrides"):
-            overrides += 1
-        if (c.get("insertSameSiteAttribute") or "none").lower() == "none":
-            same_site += 1
-        if c.get("securedOverHttpsConnection") is False:
-            secure += 1
-        if c.get("accessibleOnlyThroughTheHttpProtocol") is False:
-            http_only += 1
-    if star_staging:
-        _push(out, _emit(cat, "cookie_star_staging"))
-    if star_sig_disabled:
-        _push(out, _emit(cat, "cookie_star_sig_disabled"))
-    if staging:
-        _push(out, _emit(cat, "staged_cookies", f"({staging} cookie(s))"))
-    if sig_disabled:
-        _push(out, _emit(cat, "cookie_sig_disabled", f"({sig_disabled} cookie(s))"))
-    if overrides:
-        _push(out, _emit(cat, "cookie_sig_overrides", f"({overrides} cookie(s))"))
-    if same_site:
-        _push(out, _emit(cat, "insertSameSiteAttribute", f"({same_site} cookie(s))"))
-    if secure:
-        _push(out, _emit(cat, "securedOverHttpsConnection", f"({secure} cookie(s))"))
-    if http_only:
-        _push(out, _emit(cat, "accessibleOnlyThroughTheHttpProtocol", f"({http_only} cookie(s))"))
+    # Cookie attribute checks (SameSite / Secure / HttpOnly) migrated to analyzer_v2.
+    # cookie_sig_disabled / cookie_star_sig_disabled / cookie_sig_overrides migrated
+    # to analyzer_v2 (cookie_signatures); cookie_star_staging / staged_cookies migrated
+    # to analyzer_v2 (cookie_staging).
     return out
 
 
 def check_methods(pol: dict, cat: dict) -> list[dict]:
     out: list[dict] = []
     if not _violation_enforced(pol, "VIOL_METHOD"):
-        return out
+        return [_na(cat, "methods_count", "the Illegal Method (VIOL_METHOD) violation is not enforced")]
     names = [m.get("name") for m in pol["methods"] if m.get("name")]
     if "DELETE" in names:
         _push(out, _emit(cat, "delete_method"))
+    else:
+        _push(out, _ok(cat, "delete_method", "The DELETE method is not in the allowed-methods list."))
     if len(names) > 6:
         _push(out, _emit(cat, "methods_count", f"({len(names)} configured)"))
+    else:
+        _push(out, _ok(cat, "methods_count", f"Only {len(names)} HTTP method(s) are allowed."))
     return out
 
 
@@ -533,17 +713,12 @@ def check_response_codes(pol: dict, cat: dict) -> list[dict]:
 
 
 def check_sensitive_parameters(pol: dict, cat: dict) -> list[dict]:
-    out: list[dict] = []
-    sp = pol["sensitiveParameters"]
-    if len(sp) <= 1 and (not sp or (sp[0].get("name", "").lower() == "password")):
-        _push(out, _emit(cat, "sensitive_param"))
-    return out
+    # sensitive_param — fully migrated to analyzer_v2 (sensitive_param).
+    return []
 
 
 def check_trusted_ips(pol: dict, cat: dict) -> list[dict]:
-    if not pol["trustedIps"]:
-        v = _emit(cat, "trusted_ips")
-        return [v] if v else []
+    # trusted_ips — fully migrated to analyzer_v2 (trusted_ips).
     return []
 
 
@@ -553,42 +728,35 @@ def check_ipi(pol: dict, cat: dict) -> list[dict]:
     # "Access from malicious IP address" (VIOL_MALICIOUS_IP) is enforced. If it
     # isn't, none of the IPI suggestions (enable or per-service) are actionable.
     if not _violation_enforced(pol, "VIOL_MALICIOUS_IP"):
-        return out
+        return [_na(cat, "ipi_enabled", "the Malicious IP (VIOL_MALICIOUS_IP) violation is not enforced")]
     ipi = pol["ipi"]
     if not ipi or ipi.get("enabled") is False:
         _push(out, _emit(cat, "ipi_enabled"))
         return out
     cats = ipi.get("ipIntelligenceCategories") or ipi.get("categories") or []
     if not cats:
+        _push(out, _ok(cat, "ipi_enabled", "IP Intelligence is enabled."))
         return out
     total = len(cats)
     disabled = sum(1 for c in cats if c.get("block") is False)
     if 0 < disabled < total:
         _push(out, _emit(cat, "ipi_services_disabled", f"({disabled}/{total} disabled)"))
-    if disabled == total:
+    elif disabled == total:
         _push(out, _emit(cat, "all_ipi_services_disabled"))
+    else:
+        _push(out, _ok(cat, "ipi_services_disabled",
+                       f"IP Intelligence is enabled with all {total} threat categories blocking."))
     return out
 
 
 def check_file_types(pol: dict, cat: dict) -> list[dict]:
     out: list[dict] = []
     if not _violation_enforced(pol, "VIOL_FILETYPE"):
-        return out
+        return [_na(cat, "file_type_no_length", "the Illegal File Type (VIOL_FILETYPE) violation is not enforced")]
     ft = pol["filetypes"]
-    types = {(f.get("type") or "").lower() for f in ft}
-    star = [f for f in ft if f.get("name") == "*"]
-    if star:
-        _push(out, _emit(cat, "file_type_star"))
-    if "allowed" in types and "disallowed" in types:
-        _push(out, _emit(cat, "both_file_types"))
-    staged = [f for f in ft if f.get("performStaging")]
-    if staged:
-        _push(out, _emit(cat, "file_type_staging", f"({len(staged)} in staging)"))
-
-    # At least one explicit (non-wildcard) file type must exist.
+    # file_type_star + file_type_non_wildcard merged into analyzer_v2 (file_type_wildcard).
+    # file_type_staging migrated to analyzer_v2; both_file_types removed (obsolete).
     non_wild = [f for f in ft if (f.get("name") or "") != "*"]
-    if not non_wild:
-        _push(out, _emit(cat, "file_type_non_wildcard"))
 
     # Allowed, non-wildcard file types should carry length limits. Flag those
     # whose URL / Query String / POST Data / Request lengths are ALL unset.
@@ -601,112 +769,100 @@ def check_file_types(pol: dict, cat: dict) -> list[dict]:
         )
         return all(v in (None, 0, "0", "", "any") for v in vals)
 
-    no_len = [f for f in non_wild
-              if (f.get("type") or "").lower() == "allowed" and _len_unset(f)]
+    allowed_nw = [f for f in non_wild if (f.get("type") or "").lower() == "allowed"]
+    no_len = [f for f in allowed_nw if _len_unset(f)]
     if no_len:
         _push(out, _emit(cat, "file_type_no_length", f"({len(no_len)} affected)"))
+    elif allowed_nw:
+        _push(out, _ok(cat, "file_type_no_length", f"All {len(allowed_nw)} allowed file type(s) carry length limits."))
     return out
 
 
 def check_redirection_domains(pol: dict, cat: dict) -> list[dict]:
-    out: list[dict] = []
-    domains = pol["redirectionDomains"]
-    if not pol["general"].get("redirectionProtectionEnabled", True) and pol["general"]:
-        _push(out, _emit(cat, "redirectionProtectionEnabled"))
-    if _violation_enforced(pol, "VIOL_REDIRECT"):
-        for d in domains:
-            if d.get("domainName") == "*" or d.get("name") == "*":
-                _push(out, _emit(cat, "wildcard_domain"))
-                break
-    return out
+    # redirectionProtectionEnabled / wildcard_domain — fully migrated to analyzer_v2.
+    return []
 
 
 def check_geolocation(pol: dict, cat: dict) -> list[dict]:
     if not _violation_enforced(pol, "VIOL_GEOLOCATION"):
-        return []
+        return [_na(cat, "geo_count", "the Access from Disallowed Geolocation (VIOL_GEOLOCATION) violation is not enforced")]
     raw = pol["raw"]
     geos = raw.get("disallowed-geolocations") or raw.get("disallowedGeolocations") or []
     if not geos:
-        v = _emit(cat, "geo_count")
-        return [v] if v else []
-    return []
+        return [v for v in [_emit(cat, "geo_count")] if v]
+    return [_ok(cat, "geo_count", f"{len(geos)} country/countries are on the geolocation block list.")]
 
 
 def check_host_names(pol: dict, cat: dict) -> list[dict]:
     """Illegal Host Name enforced but no Host Names configured."""
-    out: list[dict] = []
-    if _violation_enforced(pol, "VIOL_HOSTNAME") and not pol["hostNames"]:
-        _push(out, _emit(cat, "host_names_empty"))
-    return out
+    if not _violation_enforced(pol, "VIOL_HOSTNAME"):
+        return [_na(cat, "host_names_empty", "the Illegal Host Name (VIOL_HOSTNAME) violation is not enforced")]
+    if not pol["hostNames"]:
+        return [v for v in [_emit(cat, "host_names_empty")] if v]
+    return [_ok(cat, "host_names_empty", f"{len(pol['hostNames'])} host name(s) are configured.")]
 
 
 def check_server_technologies(pol: dict, cat: dict) -> list[dict]:
-    """Server Technologies not configured — always recommended."""
-    out: list[dict] = []
-    if not pol["serverTechnologies"]:
-        _push(out, _emit(cat, "server_technologies"))
-    return out
+    # server_technologies — fully migrated to analyzer_v2 (server_technologies).
+    return []
 
 
 def check_threat_campaign(pol: dict, cat: dict) -> list[dict]:
     """Threat Campaigns not enabled — always recommended."""
-    out: list[dict] = []
     if pol["threatCampaignSettings"].get("isEnabled") is not True:
-        _push(out, _emit(cat, "threat_campaign"))
-    return out
+        return [v for v in [_emit(cat, "threat_campaign")] if v]
+    return [_ok(cat, "threat_campaign", "Threat Campaigns are enabled for low-false-positive, high-confidence blocking.")]
 
 
 def check_data_guard(pol: dict, cat: dict) -> list[dict]:
     """Data Guard (Information Leakage) violation enforced but Data Guard not
     actually configured (disabled, or on with nothing selected to mask)."""
-    out: list[dict] = []
     if not _violation_enforced(pol, "VIOL_DATA_GUARD"):
-        return out
+        return [_na(cat, "data_guard_unconfigured", "the Data Guard (VIOL_DATA_GUARD) violation is not enforced")]
     dg = pol["dataGuard"]
     configured = dg.get("enabled") is True and (
         dg.get("creditCardNumbers")
         or dg.get("usSocialSecurityNumbers")
         or (dg.get("customPatterns") and dg.get("customPatternsList")))
     if not configured:
-        _push(out, _emit(cat, "data_guard_unconfigured"))
-    return out
+        return [v for v in [_emit(cat, "data_guard_unconfigured")] if v]
+    return [_ok(cat, "data_guard_unconfigured", "Data Guard is enabled and masking sensitive data in responses.")]
 
 
 def check_csrf(pol: dict, cat: dict) -> list[dict]:
     """CSRF violation enforced but CSRF Protection not configured."""
-    out: list[dict] = []
     if not _violation_enforced(pol, "VIOL_CSRF"):
-        return out
+        return [_na(cat, "csrf_unconfigured", "the CSRF (VIOL_CSRF) violation is not enforced")]
     if pol["csrf"].get("enabled") is not True:
-        _push(out, _emit(cat, "csrf_unconfigured"))
-    return out
+        return [v for v in [_emit(cat, "csrf_unconfigured")] if v]
+    return [_ok(cat, "csrf_unconfigured", "CSRF protection is enabled.")]
 
 
 ALL_CHECKS = [
     check_overview,
     check_policy_builder,
     check_blocking_settings,
-    check_evasions,
-    check_compliance,
-    check_signature_sets,
-    check_signature_overview,
-    check_urls,
-    check_parameters,
-    check_headers,
+    # check_evasions — migrated to analyzer_v2 (consolidated evasion-technique check).
+    # check_compliance — migrated to analyzer_v2 (consolidated HTTP protocol compliance check).
+    # check_signature_sets — migrated to analyzer_v2 (signature_sets). Kept defined above.
+    # check_signature_overview — migrated to analyzer_v2 (signature_staging / signatures_disabled / signatures_in_staging). Kept defined above.
+    # check_urls — fully migrated to analyzer_v2 (url_staging, url_signatures).
+    # check_parameters — fully migrated to analyzer_v2 (param_* checks, illegal_parameter).
+    # check_headers — fully migrated to analyzer_v2 (maximumHttpHeaderLength, header_signatures, mandatory_header_missing).
     check_cookies,
-    check_methods,
+    # check_methods — migrated to analyzer_v2 (risky-methods check; replaces count + delete).
     check_response_codes,
-    check_sensitive_parameters,
-    check_trusted_ips,
-    check_ipi,
-    check_file_types,
-    check_redirection_domains,
-    check_geolocation,
-    check_host_names,
-    check_server_technologies,
-    check_threat_campaign,
-    check_data_guard,
-    check_csrf,
+    # check_sensitive_parameters — fully migrated to analyzer_v2 (sensitive_param).
+    # check_trusted_ips — fully migrated to analyzer_v2 (trusted_ips).
+    # check_ipi — migrated to analyzer_v2 (consolidated, alarm-aware IP Intelligence check).
+    # check_file_types — fully migrated to analyzer_v2 (wildcard/allow-list, staging, length limits).
+    # check_redirection_domains — fully migrated to analyzer_v2 (redirectionProtectionEnabled, wildcard_domain).
+    # check_geolocation — migrated to analyzer_v2 (new catalog). Kept defined above.
+    # check_host_names — migrated to analyzer_v2 (illegal_host_name). Kept defined above.
+    # check_server_technologies — fully migrated to analyzer_v2 (server_technologies).
+    # check_threat_campaign — migrated to analyzer_v2 (threat_campaign). Kept defined above.
+    # check_data_guard — migrated to analyzer_v2 (enabled + sensitive types + Enforce URL list).
+    # check_csrf — migrated to analyzer_v2 (new catalog). Kept defined above.
 ]
 
 
@@ -714,21 +870,39 @@ ALL_CHECKS = [
 # Public API
 # ---------------------------------------------------------------------------
 
-def analyze_policy(raw: dict) -> list[dict]:
-    """Run the full check set against a policy JSON (the DB-stored content).
-    Content-based (no disk I/O) — this app keeps policies in Postgres."""
+def analyze_controls(raw: dict) -> list[dict]:
+    """Run the full check set and return EVERY control result — pass, problem
+    (error/warning/info) and not_applicable alike. This is the complete picture
+    the policy-detail page renders. Content-based (no disk I/O)."""
     pol = _normalize(raw)
     cat = vio.load_catalog()
-    findings: list[dict] = []
+    results: list[dict] = []
     for fn in ALL_CHECKS:
         try:
-            findings.extend(fn(pol, cat))
+            results.extend(fn(pol, cat))
         except Exception as e:
-            findings.append({
-                "category": "Analyzer", "severity": "info",
-                "message": f"{fn.__name__} failed: {e}", "violation": fn.__name__, "score": 0,
-            })
-    return findings
+            results.append(_mk(INFO, control=fn.__name__, category="Analyzer",
+                               severity="info", message=f"{fn.__name__} failed: {e}"))
+    # Fill the enforced state for each mapped violation (needs policy context).
+    for r in results:
+        if r.get("viol"):
+            r["viol_enforced"] = _violation_enforced(pol, r["viol"])
+    return results
+
+
+def split_controls(results: list[dict]) -> dict:
+    """Bucket control results by status for storage / the API response."""
+    findings = [r for r in results if r.get("status") in _ACTIONABLE]
+    passed = [r for r in results if r.get("status") == PASS]
+    na = [r for r in results if r.get("status") == NA]
+    return {"controls": results, "findings": findings, "passed": passed, "not_applicable": na}
+
+
+def analyze_policy(raw: dict) -> list[dict]:
+    """The actionable findings only (error/warning/info) — the scored subset used
+    by the configuration-quality score, the summary and the report generators.
+    Backward-compatible with callers that predate the full controls model."""
+    return [r for r in analyze_controls(raw) if r.get("status") in _ACTIONABLE]
 
 
 def _gap_weight(state: str) -> float:
@@ -789,43 +963,10 @@ def compare_to_template(raw: dict, template_checks: dict) -> dict:
     }
 
 
-def strengths(raw: dict) -> list[str]:
-    """Positive highlights — what the policy already gets right. Only true
-    statements are returned, so the summary can show what's working, not just
-    the gaps."""
-    pol = _normalize(raw)
-    out: list[str] = []
-
-    if pol["enforcementMode"] == "blocking":
-        out.append("Policy is in blocking (enforcement) mode")
-    vs = pol["virtualServers"]
-    if vs:
-        out.append(f"Applied to {len(vs)} virtual server(s)")
-
-    bs = [v for v in pol["blockingSettings"] if isinstance(v, dict)]
-    blocked = [v for v in bs if v.get("block") is True]
-    if bs and blocked:
-        out.append(f"{len(blocked)} of {len(bs)} violations set to block")
-
-    if pol["signatureSets"]:
-        out.append(f"{len(pol['signatureSets'])} attack-signature set(s) configured")
-    if not pol["caseInsensitive"]:
-        out.append("Policy is case-sensitive")
-    if (pol["policyBuilder"].get("learningMode") or "").lower() == "manual":
-        out.append("Policy Builder is in manual mode")
-    if pol["general"].get("dataGuardEnabled") or pol["dataGuard"].get("enabled"):
-        out.append("Data Guard is enabled")
-    if pol["brute"]:
-        out.append("Brute-force protection is configured")
-    if pol["loginPages"]:
-        out.append(f"{len(pol['loginPages'])} login page(s) defined")
-    if pol["trustedIps"]:
-        out.append(f"{len(pol['trustedIps'])} trusted IP(s) configured")
-    return out
-
-
-def summarize(findings: list[dict]) -> dict:
-    """Severity counts + total weighted score + distinct flagged areas."""
+def summarize(findings: list[dict], controls: list[dict] | None = None) -> dict:
+    """Severity counts + total weighted score + distinct flagged areas. When the
+    full `controls` list is passed, also report pass / not-applicable counts and
+    a coverage percentage (passed of applicable) for the posture headline."""
     sev = {"error": 0, "warning": 0, "info": 0}
     score = 0.0
     areas = set()
@@ -836,7 +977,18 @@ def summarize(findings: list[dict]) -> dict:
         score += float(f.get("score") or 0)
         if s in ("error", "warning") and f.get("category"):
             areas.add(f["category"])
-    return {
+    out = {
         "error": sev["error"], "warning": sev["warning"], "info": sev["info"],
         "score": round(score, 2), "areas": len(areas), "total": len(findings),
     }
+    if controls is not None:
+        passed = sum(1 for c in controls if c.get("status") == PASS)
+        na = sum(1 for c in controls if c.get("status") == NA)
+        problems = sum(1 for c in controls if c.get("status") in _ACTIONABLE)
+        applicable = passed + problems           # everything we could actually judge
+        out["controls"] = {
+            "passed": passed, "problems": problems, "not_applicable": na,
+            "applicable": applicable, "total": len(controls),
+            "coverage": round(100.0 * passed / applicable, 1) if applicable else 0.0,
+        }
+    return out
