@@ -1490,12 +1490,12 @@ def _check_url_staging(pol, meta):
                              f"No URLs are in staging; all {len(urls)} are actively enforced.")
     if any(u.get("name") == "*" for u in staged):
         return engine.result(meta, cid, "fail",
-                             f"The wildcard (*) URL is in staging, so checks for every URL it matches are "
-                             f"not enforced ({len(staged)} URL(s) staged in total).",
+                             f"The wildcard (*) URL is in staging, so checks — including attack signatures — "
+                             f"for every URL it matches are not enforced ({len(staged)} URL(s) staged in total).",
                              severity="error", score=8)
     return engine.result(meta, cid, "fail",
-                         f"{len(staged)} of {len(urls)} URL(s) are in staging, so their checks are not "
-                         "yet enforced.")
+                         f"{len(staged)} of {len(urls)} URL(s) are in staging, so their checks — including "
+                         "attack signatures — are not yet enforced.")
 
 
 def _check_file_type_staging(pol, meta):
