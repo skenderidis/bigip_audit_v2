@@ -497,6 +497,25 @@ def _check_illegal_empty_param(pol, meta):
                          f"an empty value ({names}).")
 
 
+def _check_session_awareness(pol, meta):
+    """Access from disallowed User/Session/IP/Device ID (VIOL_SESSION_AWARENESS).
+    The violation only fires when Session Tracking (session awareness) is enabled."""
+    cid = "session_awareness"
+    if not engine.enforced(pol, "VIOL_SESSION_AWARENESS"):
+        return engine.result(meta, cid, "na",
+                             "Skipped — the Access from disallowed User/Session/IP/Device ID "
+                             "(VIOL_SESSION_AWARENESS) violation is not enforced.")
+    if (pol.get("sessionAwareness") or {}).get("enabled") is True:
+        return engine.result(meta, cid, "pass",
+                             "Session Tracking (session awareness) is enabled, so access from blocked users, "
+                             "sessions, IPs or device IDs is detected.")
+    return engine.result(meta, cid, "fail",
+                         "The violation is enforced, but Session Tracking (session awareness) is not enabled, "
+                         "so it can never trigger. Enable session tracking to act on blocked users, sessions, "
+                         "IPs or device IDs.",
+                         severity="warning", score=3)
+
+
 def _check_server_side_host(pol, meta):
     """Server-side access to disallowed host (VIOL_SERVER_SIDE_HOST) — SSRF
     protection. Meaningful only when the violation is enforced; the protection is
@@ -1591,6 +1610,7 @@ CHECKS = {
     "mandatory_param": _check_mandatory_param,
     "illegal_parameter": _check_illegal_parameter,
     "server_side_host": _check_server_side_host,
+    "session_awareness": _check_session_awareness,
     "param_location": _check_param_location,
     "param_value_metachars": _check_param_value_metachars,
     "metachar_in_url": _check_metachar_in_url,

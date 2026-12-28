@@ -252,6 +252,15 @@ def _redirection(root):
     return {"redirectionProtectionEnabled": _b(_txt(r, "enabled", "false"))}
 
 
+def _session_awareness(root):
+    """Session Tracking (<session_awareness>). The 'Access from disallowed
+    User/Session/IP/Device ID' violation only fires when this is enabled."""
+    s = root.find("session_awareness")
+    if s is None:
+        return {}
+    return {"enabled": _b(_txt(s, "enabled", "false"))}
+
+
 def _ssrf_hosts(root):
     """SSRF protection host list (<ssrf_hosts>/<ssrf_host>): each entry has a host
     pattern and an action (resolve / disallow)."""
@@ -659,6 +668,7 @@ def xml_to_policy(xml_bytes: bytes) -> dict:
         "redirection-protection": _redirection(root),
         "whitelist-ips": _whitelist_ips(root),
         "ssrf-hosts": _ssrf_hosts(root),
+        "session-awareness": _session_awareness(root),
         "redirection-protection-domains": [
             {"domainName": (e.text or "").strip() or e.get("name") or ""}
             for e in root.findall("redirection_domain")

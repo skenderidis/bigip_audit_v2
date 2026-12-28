@@ -461,6 +461,17 @@
     "risk": "Static-value parameters give the tightest possible enforcement for fields that only ever carry a known set of values. Few or no static parameters can mean the policy relies on looser value types where stricter enumeration would be safer.",
     "remediation": "Review the parameters defined as static values under Security > Policy > Parameters, and consider setting fields with a known, fixed set of values (toggles, enums) to the static value type."
   },
+  "session_awareness": {
+    "label": "Access from disallowed User/Session/IP/Device ID",
+    "violation": "VIOL_SESSION_AWARENESS",
+    "violation_name": "Access from disallowed User/Session/IP/Device ID",
+    "section": "Overview",
+    "severity": "warning",
+    "score": 3.0,
+    "txt": "The Access from disallowed User/Session/IP/Device ID violation depends on Session Tracking (session awareness). When the violation is enforced but session tracking is disabled, it can never trigger.",
+    "risk": "Session tracking is what lets the policy block a specific user, session, IP or device after repeated violations. With it disabled, an attacker who keeps tripping violations is never isolated or blocked, so brute-force and abuse continue unchecked.",
+    "remediation": "Enable Session Tracking under Security > Policy > Session Tracking and configure the thresholds so offending users, sessions, IPs or device IDs are blocked."
+  },
   "server_side_host": {
     "label": "Server-side access to disallowed host",
     "violation": "VIOL_SERVER_SIDE_HOST",

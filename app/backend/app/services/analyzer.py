@@ -67,6 +67,7 @@ def _normalize(raw: dict) -> dict:
         "redirectionDomains": _get(p, "redirection-protection-domains", "domains", default=[]) or [],
         "redirectionProtection": _get(p, "redirection-protection", "redirectionProtection", default={}) or {},
         "ssrfHosts": _get(p, "ssrf-hosts", "ssrfHosts", default=[]) or [],
+        "sessionAwareness": _get(p, "session-awareness", "sessionAwareness", default={}) or {},
         "brute": _get(p, "brute-force-attack-preventions", "bruteForce", default=[]) or [],
         "loginPages": _get(p, "login-pages", "loginPages", default=[]) or [],
         "loginEnforcement": _get(p, "login-enforcement", "loginEnforcement", default={}) or {},
@@ -223,6 +224,7 @@ _VIOL_NAMES = {
     "VIOL_HEADER_METACHAR": "Illegal meta character in header",
     "VIOL_PARAMETER_LOCATION": "Illegal parameter location",
     "VIOL_SERVER_SIDE_HOST": "Server-side access to disallowed host",
+    "VIOL_SESSION_AWARENESS": "Access from disallowed User/Session/IP/Device ID",
 }
 
 # Which BIG-IP violation each control concerns. Controls NOT in this map are
