@@ -278,10 +278,11 @@ def _evidence_block(doc, evidence):
         return
     p = doc.add_paragraph()
     p.add_run("Evidence:").bold = True
+    have_bullet = any(s.name == "List Bullet" for s in doc.styles)
     for item in evidence:
-        try:
+        if have_bullet:
             doc.add_paragraph(_txt(item), style="List Bullet")
-        except Exception:
+        else:
             doc.add_paragraph("• " + _txt(item))
 
 
@@ -411,53 +412,20 @@ def _rollup_blocking(suggestions: list[dict]) -> list[dict]:
 # 1) Download Summary
 # ---------------------------------------------------------------------------
 def build_summary(row) -> bytes:
+    """Security assessment summary — the same v2-driven, risk-oriented findings
+    as the full report (posture + one section per recommendation with risk,
+    evidence and remediation), without the configuration-reference appendix."""
     doc = _open(TMPL_SUMMARY)
     _apply_cover(doc)
-    doc.add_heading("Summary", level=1)
-
-    findings = (row.findings if getattr(row, "findings", None)
-                else analyzer.analyze_policy(row.content or {}))
-    findings = findings or []
-    s = analyzer.summarize(findings)
-    score = max(0, min(100, round(100 - (s.get("score") or 0))))
-    grade = _grade_letter(score)
-
-    # per-severity penalty (for the breakdown line)
-    err_pen = sum(float(f.get("score") or 0) for f in findings if f.get("severity") == "error")
-    warn_pen = sum(float(f.get("score") or 0) for f in findings if f.get("severity") == "warning")
-
-    # ---- Scorecard ----
-    _kv_table(doc, [
-        ("Policy", row.name),
-        ("Grade", grade),
-        ("Score", f"{score} / 100"),
-        ("Errors", s.get("error", 0)),
-        ("Warnings", s.get("warning", 0)),
-        ("Info", s.get("info", 0)),
-        ("Areas affected", s.get("areas", 0)),
-        ("Generated", datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")),
-    ])
-    doc.add_paragraph()
-
-    # ---- Score breakdown ----
+    doc.add_heading("Security Assessment Summary", level=1)
+    doc.add_heading(_txt(row.name), level=2)
     p = doc.add_paragraph()
-    p.add_run("Score breakdown: ").bold = True
-    p.add_run(
-        f"{score}/100 (grade {grade}). Deductions: "
-        f"{err_pen:g} from {s.get('error', 0)} error(s), "
-        f"{warn_pen:g} from {s.get('warning', 0)} warning(s). "
-        f"{s.get('info', 0)} info item(s) are advisory and do not affect the score."
-    )
-    doc.add_paragraph()
+    p.add_run("Generated: ").bold = True
+    p.add_run(datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"))
 
-    # ---- Recommendations ----
-    doc.add_heading("Recommendations", level=2)
-    doc.add_paragraph(
-        "The following table summarises all the recommendations of the health "
-        "check for this ASM policy."
-    )
-    _suggestions_table(doc, _rollup_blocking(_findings_as_suggestions(row)))
-    doc.add_paragraph()
+    suggestions = _findings_as_suggestions(row)
+    _posture_block(doc, suggestions)
+    _findings_sections(doc, suggestions)
     return _tobytes(doc)
 
 

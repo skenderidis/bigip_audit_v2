@@ -260,6 +260,12 @@ export default function PolicyDetail() {
             <span className="text-xs font-medium text-gray-500">{SEV_LABEL[inspect.severity] || inspect.severity} · {inspect.category}</span>
           </div>
           <p className="text-sm text-gray-700 mb-4">{inspect.message}</p>
+          {inspect.risk && (
+            <div className="mb-4">
+              <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Security risk</div>
+              <p className="text-sm text-gray-700">{inspect.risk}</p>
+            </div>
+          )}
           <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5">
             Evidence ({inspect.evidence.length})
           </div>
