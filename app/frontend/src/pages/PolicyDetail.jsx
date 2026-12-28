@@ -220,8 +220,8 @@ export default function PolicyDetail() {
                 { key: 'severity', header: 'Severity', cell: (r) => SEV_LABEL[r.severity] || r.severity, sortValue: (r) => ({ error: 0, warning: 1, info: 2, pass: 3, skipped: 4 }[r.severity] ?? 9) },
                 { key: 'category', header: 'Category' },
                 { key: '_inspect', header: '', sortable: false, align: 'right', cell: (r) => (
-                  (r.evidence && r.evidence.length) ? (
-                    <button onClick={() => setInspect(r)} title={`Inspect evidence (${r.evidence.length})`} className="text-gray-300 hover:text-sky-600">
+                  r.control ? (
+                    <button onClick={() => setInspect(r)} title={r.evidence?.length ? `Inspect (evidence: ${r.evidence.length})` : 'Inspect'} className="text-gray-300 hover:text-sky-600">
                       <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={1.75} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-4.35-4.35M11 18a7 7 0 100-14 7 7 0 000 14z" /></svg>
                     </button>
                   ) : null
@@ -265,14 +265,16 @@ export default function PolicyDetail() {
               <p className="text-sm text-gray-700">{inspect.risk}</p>
             </div>
           )}
-          <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5">
-            Evidence ({inspect.evidence.length})
-          </div>
-          <ul className="max-h-72 overflow-y-auto rounded-md border border-gray-100 bg-gray-50 divide-y divide-gray-100">
-            {inspect.evidence.map((e, i) => (
-              <li key={i} className="px-3 py-1.5 text-sm text-gray-700 font-mono break-all">{e}</li>
-            ))}
-          </ul>
+          {inspect.evidence.length > 0 && (<>
+            <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5">
+              Evidence ({inspect.evidence.length})
+            </div>
+            <ul className="max-h-72 overflow-y-auto rounded-md border border-gray-100 bg-gray-50 divide-y divide-gray-100">
+              {inspect.evidence.map((e, i) => (
+                <li key={i} className="px-3 py-1.5 text-sm text-gray-700 font-mono break-all">{e}</li>
+              ))}
+            </ul>
+          </>)}
           {inspect.remediation && (
             <div className="mt-4">
               <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Remediation</div>
