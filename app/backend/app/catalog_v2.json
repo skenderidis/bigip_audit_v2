@@ -263,6 +263,17 @@
     "risk": "Duplicate headers are a classic HTTP request-smuggling and parser-confusion vector, where the WAF and the back-end disagree on which header value applies. If the violation is disabled, such requests pass through unexamined.",
     "remediation": "Enable the Illegal repeated header (VIOL_HEADER_REPEATED) violation with alarm and block under Security > Policy Building > Blocking."
   },
+  "illegal_empty_param": {
+    "label": "Illegal empty parameter value",
+    "violation": "VIOL_PARAMETER_EMPTY_VALUE",
+    "violation_name": "Illegal empty parameter value",
+    "section": "Parameters",
+    "severity": "info",
+    "score": 0.0,
+    "txt": "Reports how many parameters are explicitly configured to allow an empty value. The Illegal empty parameter value violation rejects empty values only for parameters that are not allowed to be empty.",
+    "risk": "Allowing an empty value is often legitimate, but each parameter configured this way is exempt from the Illegal empty parameter value violation. A large or unexpected number can indicate the control has been broadly loosened.",
+    "remediation": "Review the parameters configured to allow an empty value under Security > Policy > Parameters, and clear 'Allow Empty Value' on any that should always carry data."
+  },
   "illegal_base64": {
     "label": "Illegal Base64 value",
     "violation": "VIOL_PARAMETER_VALUE_BASE64",

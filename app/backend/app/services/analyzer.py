@@ -210,6 +210,7 @@ _VIOL_NAMES = {
     "VIOL_GRAPHQL_FORMAT": "GraphQL data does not comply with format settings",
     "VIOL_PARAMETER_VALUE_BASE64": "Illegal Base64 value",
     "VIOL_HEADER_REPEATED": "Illegal repeated header",
+    "VIOL_PARAMETER_EMPTY_VALUE": "Illegal empty parameter value",
 }
 
 # Which BIG-IP violation each control concerns. Controls NOT in this map are

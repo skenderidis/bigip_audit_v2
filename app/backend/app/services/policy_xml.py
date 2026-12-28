@@ -418,6 +418,7 @@ def _parameters(root):
             "dataType": _dash(_txt(e, "data_type")),
             "mandatory": _b(_txt(e, "is_mandatory", "false")),
             "isBase64": _b(_txt(e, "is_base64", "false")),
+            "allowEmptyValue": _b(_txt(e, "allow_empty_value", "false")),
             "sensitiveParameter": _b(_txt(e, "is_sensitive", "false")),
             "performStaging": _b(_txt(e, "in_staging", "false")),
             "attackSignaturesCheck": _b(_txt(e, "check_attack_signatures", "true")),
