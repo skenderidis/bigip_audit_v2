@@ -25,6 +25,8 @@ export const getCatalogMigrationMap = () => api.get('/api/audit/catalog/v2/migra
 export const saveCatalogV2 = (cid, patch) =>
   api.put(`/api/audit/catalog/v2/${encodeURIComponent(cid)}`, patch).then(r => r.data)
 export const getPolicyReviewV2 = (id) => api.get(`/api/audit/catalog/v2/review/${id}`).then(r => r.data)
+export const dismissV2Finding = (id, control, dismissed) =>
+  api.put(`/api/audit/catalog/v2/review/${id}/dismiss`, { control, dismissed }).then(r => r.data)
 
 export const getPolicyRisk = (id) => api.get(`/api/audit/policies/${id}/risk`).then(r => r.data)
 

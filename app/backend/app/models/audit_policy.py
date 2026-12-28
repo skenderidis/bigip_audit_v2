@@ -38,3 +38,6 @@ class AuditPolicy(Base):
     # User-accepted OWASP requirements that can't be derived from the policy
     # (e.g. virtual-server TLS posture): {ackKey: bool}.
     owasp_acks: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    # v2 (analyzer_v2) suggestions the user dismissed / accepted, by control id.
+    # Excluded from the live score; shown greyed under "Dismissed".
+    dismissed_v2: Mapped[list | None] = mapped_column(JSONB, nullable=True)

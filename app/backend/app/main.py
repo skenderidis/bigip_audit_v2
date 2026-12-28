@@ -29,6 +29,7 @@ async def lifespan(app: FastAPI):
             "ALTER TABLE audit_policies ADD COLUMN IF NOT EXISTS controls JSONB",
             "ALTER TABLE audit_policies ADD COLUMN IF NOT EXISTS analysis JSONB",
             "ALTER TABLE audit_policies ADD COLUMN IF NOT EXISTS analyzed_at TIMESTAMPTZ",
+            "ALTER TABLE audit_policies ADD COLUMN IF NOT EXISTS dismissed_v2 JSONB",
             "ALTER TABLE ltm_audits ADD COLUMN IF NOT EXISTS excluded JSONB",
             "ALTER TABLE ltm_audits ADD COLUMN IF NOT EXISTS graphs JSONB",
         ):

@@ -55,8 +55,38 @@ async def update_catalog_v2(cid: str, patch: CatalogV2Patch,
 @router.get("/v2/review/{policy_id}")
 async def review_v2(policy_id: int, db: AsyncSession = Depends(get_db),
                     user: User = Depends(get_current_user)):
-    """Run the migrated (v2) checks against a stored policy, live."""
+    """Run the migrated (v2) checks against a stored policy, live. Each result
+    carries `dismissed` so the UI can exclude it from the score and show it
+    greyed under 'Dismissed'."""
     row = await db.get(AuditPolicy, policy_id)
     if not row:
         raise HTTPException(status_code=404, detail="Policy not found")
-    return catalog_engine.run(analyzer_v2.CHECKS, row.content or {})
+    results = catalog_engine.run(analyzer_v2.CHECKS, row.content or {})
+    dismissed = set(row.dismissed_v2 or [])
+    for r in results:
+        r["dismissed"] = (r.get("control") in dismissed)
+    return results
+
+
+class DismissBody(BaseModel):
+    control: str
+    dismissed: bool = True
+
+
+@router.put("/v2/review/{policy_id}/dismiss")
+async def dismiss_v2(policy_id: int, body: DismissBody,
+                     db: AsyncSession = Depends(get_db),
+                     user: User = Depends(get_current_user)):
+    """Dismiss (accept) or restore one v2 suggestion by its control id. Dismissed
+    controls are excluded from the score and shown greyed under 'Dismissed'."""
+    row = await db.get(AuditPolicy, policy_id)
+    if not row:
+        raise HTTPException(status_code=404, detail="Policy not found")
+    current = set(row.dismissed_v2 or [])
+    if body.dismissed:
+        current.add(body.control)
+    else:
+        current.discard(body.control)
+    row.dismissed_v2 = sorted(current)
+    await db.commit()
+    return {"dismissed_v2": row.dismissed_v2}

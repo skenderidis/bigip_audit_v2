@@ -3,7 +3,7 @@ import { useState, useMemo } from 'react'
 // Lightweight DataTables-style table: Show N entries · Search · sortable
 // headers · Previous/Next with "Showing X to Y of Z entries".
 // columns: [{ key, header, cell?(row), align?, sortable? }]
-export default function AuditTable({ columns, rows, pageSize = 10, searchable = true, emptyText = 'No entries.', density = 'normal', bordered = false, defaultSortKey = null, defaultSortDir = 'asc', onRowClick = null }) {
+export default function AuditTable({ columns, rows, pageSize = 10, searchable = true, emptyText = 'No entries.', density = 'normal', bordered = false, defaultSortKey = null, defaultSortDir = 'asc', onRowClick = null, rowClassName = null }) {
   const txt = density === 'compact' ? 'text-xs' : 'text-sm'
   const pad = density === 'compact' ? 'px-2 py-1' : 'px-3 py-2'
   const cb = bordered ? ' border border-gray-200' : ''
@@ -95,7 +95,7 @@ export default function AuditTable({ columns, rows, pageSize = 10, searchable = 
               <tr><td colSpan={columns.length} className={`${pad} text-center text-xs text-gray-400`}>{emptyText}</td></tr>
             ) : pageRows.map((row, i) => (
               <tr key={i} onClick={onRowClick ? () => onRowClick(row) : undefined}
-                className={`border-b border-gray-50 last:border-0 hover:bg-gray-50 ${onRowClick ? 'cursor-pointer' : ''}`}>
+                className={`border-b border-gray-50 last:border-0 hover:bg-gray-50 ${onRowClick ? 'cursor-pointer' : ''} ${rowClassName ? rowClassName(row) : ''}`}>
                 {columns.map(c => (
                   <td key={c.key} className={`${pad}${cb} ${c.align === 'center' ? 'text-center' : c.align === 'right' ? 'text-right' : ''}`}>
                     {c.cell ? c.cell(row) : (row[c.key] ?? <span className="text-gray-300">—</span>)}

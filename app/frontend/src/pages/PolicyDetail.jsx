@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import { Card, PageHeader, Btn } from '../components/ui'
 import AuditTable from '../components/AuditTable'
-import { getAuditPolicy, getPolicyConfig, analyzePolicy, deleteFinding, downloadPolicySummary, downloadPolicyReport, getPolicyReviewV2 } from '../api/auditPolicies'
+import { getAuditPolicy, getPolicyConfig, analyzePolicy, deleteFinding, downloadPolicySummary, downloadPolicyReport, getPolicyReviewV2, dismissV2Finding } from '../api/auditPolicies'
 import { configScore, configGrade } from '../lib/configScore'
 
 const V2_ACTIONABLE = ['error', 'warning', 'info']
@@ -89,6 +89,7 @@ export default function PolicyDetail() {
   const [tab, setTab] = useState('Overview')
   const [busy, setBusy] = useState(false)
   const [showPassed, setShowPassed] = useState(true)
+  const [hideDismissed, setHideDismissed] = useState(false)
   const [reviewV2, setReviewV2] = useState([])   // migrated (new-catalog) results
 
   const load = () => {
@@ -100,9 +101,15 @@ export default function PolicyDetail() {
 
   // The policy review is driven ONLY by the new catalog (analyzer_v2), computed
   // live. Legacy-analyzer findings are not shown on this page.
+  // Actionable suggestions the user has NOT dismissed — these drive the score.
   const findingRows = useMemo(
-    () => reviewV2.filter(r => V2_ACTIONABLE.includes(r.status))
-      .map(r => ({ severity: r.severity, message: r.message, category: r.category, score: r.score, violation: r.control })),
+    () => reviewV2.filter(r => V2_ACTIONABLE.includes(r.status) && !r.dismissed)
+      .map(r => ({ severity: r.severity, message: r.message, category: r.category, score: r.score, violation: r.control, control: r.control })),
+    [reviewV2])
+  // Dismissed (accepted) suggestions — excluded from the score, shown greyed.
+  const dismissedRows = useMemo(
+    () => reviewV2.filter(r => V2_ACTIONABLE.includes(r.status) && r.dismissed)
+      .map(r => ({ severity: r.severity, message: r.message, category: r.category, score: r.score, violation: r.control, control: r.control, _dismissed: true })),
     [reviewV2])
   const passedChecks = useMemo(
     () => reviewV2.filter(r => r.status === 'pass')
@@ -130,6 +137,17 @@ export default function PolicyDetail() {
       const res = await deleteFinding(id, idx)
       setPol(prev => ({ ...prev, findings: res.findings, analysis: res.analysis }))
     } catch (e) { toast.error(e.response?.data?.detail || 'Delete failed') }
+  }
+  // Dismiss (accept) or restore a v2 suggestion by control id, then re-fetch so
+  // the score and sections reflect the change.
+  async function toggleDismiss(control, dismissed) {
+    if (!control) return
+    try {
+      await dismissV2Finding(id, control, dismissed)
+      const data = await getPolicyReviewV2(id)
+      setReviewV2(data)
+      toast.success(dismissed ? 'Suggestion dismissed' : 'Suggestion restored')
+    } catch (e) { toast.error(e.response?.data?.detail || 'Failed') }
   }
   if (pol === 'error') return (
     <div className="text-sm text-gray-500 py-10 text-center">Policy not found
@@ -178,6 +196,12 @@ export default function PolicyDetail() {
               <input type="checkbox" checked={showPassed} onChange={e => setShowPassed(e.target.checked)} className="rounded border-gray-300" />
               Show passed &amp; skipped ({passedChecks.length + skippedChecks.length})
             </label>
+            {dismissedRows.length > 0 && (
+              <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-gray-500 mr-1">
+                <input type="checkbox" checked={hideDismissed} onChange={e => setHideDismissed(e.target.checked)} className="rounded border-gray-300" />
+                Hide dismissed ({dismissedRows.length})
+              </label>
+            )}
             <button onClick={rediscover} disabled={busy} className="text-sm px-3 py-1.5 rounded-md bg-gray-900 text-white hover:bg-gray-700 disabled:opacity-40 inline-flex items-center gap-1.5">
               <svg className={`w-3.5 h-3.5 ${busy ? 'animate-spin' : ''}`} fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" strokeLinecap="round" strokeLinejoin="round"><polyline points="23 4 23 10 17 10" /><polyline points="1 20 1 14 7 14" /><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15" /></svg>
               Re-Analyze
@@ -190,13 +214,27 @@ export default function PolicyDetail() {
                 { key: 'message', header: 'Suggestions' },
                 { key: 'severity', header: 'Severity', cell: (r) => SEV_LABEL[r.severity] || r.severity, sortValue: (r) => ({ error: 0, warning: 1, info: 2, pass: 3, skipped: 4 }[r.severity] ?? 9) },
                 { key: 'category', header: 'Category' },
-                { key: '_del', header: '', sortable: false, align: 'right', cell: (r) => (r._idx == null ? null : (
-                  <button onClick={() => removeFinding(r._idx)} title="Dismiss suggestion" className="text-gray-300 hover:text-rose-600">
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
-                  </button>
-                )) },
+                { key: '_del', header: '', sortable: false, align: 'right', cell: (r) => {
+                  if (r._idx != null) return (
+                    <button onClick={() => removeFinding(r._idx)} title="Dismiss suggestion" className="text-gray-300 hover:text-rose-600">
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                    </button>
+                  )
+                  if (!r.control) return null   // passed / skipped rows
+                  if (r._dismissed) return (
+                    <button onClick={() => toggleDismiss(r.control, false)} title="Restore suggestion" className="text-gray-400 hover:text-emerald-600">
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={1.75} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M3 4v6h6M3.51 15a9 9 0 102.13-9.36L3 10" /></svg>
+                    </button>
+                  )
+                  return (
+                    <button onClick={() => toggleDismiss(r.control, true)} title="Dismiss / accept suggestion" className="text-gray-300 hover:text-rose-600">
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                    </button>
+                  )
+                } },
               ]}
-              rows={[...findingRows, ...(showPassed ? [...passedChecks, ...skippedChecks] : [])]}
+              rowClassName={(r) => (r._dismissed ? 'opacity-50 line-through' : '')}
+              rows={[...findingRows, ...(hideDismissed ? [] : dismissedRows), ...(showPassed ? [...passedChecks, ...skippedChecks] : [])]}
               emptyText="No suggestions — not analyzed yet." />
           </div>
         </Card>
