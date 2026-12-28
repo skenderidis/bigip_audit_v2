@@ -285,6 +285,17 @@
     "risk": "Allowing a parameter to repeat can be legitimate, but each parameter configured this way is exempt from the Illegal repeated parameter name violation. Repeated parameters are an HTTP parameter-pollution vector where the WAF and the back-end disagree on which value applies.",
     "remediation": "Review the parameters configured to allow a repeated name under Security > Policy > Parameters, and clear 'Allow Repeated Occurrences' on any that should appear only once."
   },
+  "null_multipart_param": {
+    "label": "Null in multi-part parameter value",
+    "violation": "VIOL_PARAMETER_MULTIPART_NULL_VALUE",
+    "violation_name": "Null in multi-part parameter value",
+    "section": "Parameters",
+    "severity": "warning",
+    "score": 2.0,
+    "txt": "The Null in multi-part parameter value violation detects null bytes (%00) inside multipart/form-data parameter values. It should be enabled (alarm and/or block).",
+    "risk": "Null bytes in multipart values are used to truncate strings and smuggle payloads past inspection and back-end parsers. If the violation is disabled, such values pass through unexamined.",
+    "remediation": "Enable the Null in multi-part parameter value (VIOL_PARAMETER_MULTIPART_NULL_VALUE) violation with alarm and block under Security > Policy Building > Blocking."
+  },
   "illegal_base64": {
     "label": "Illegal Base64 value",
     "violation": "VIOL_PARAMETER_VALUE_BASE64",

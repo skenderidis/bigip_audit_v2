@@ -518,6 +518,21 @@ def _check_illegal_repeated_param(pol, meta):
                          severity="info", score=0)
 
 
+def _check_null_multipart_param(pol, meta):
+    """Null in multi-part parameter value (VIOL_PARAMETER_MULTIPART_NULL_VALUE):
+    simply verify the violation is enabled (alarm and/or block)."""
+    cid = "null_multipart_param"
+    if engine.enforced(pol, "VIOL_PARAMETER_MULTIPART_NULL_VALUE"):
+        return engine.result(meta, cid, "pass",
+                             "The Null in multi-part parameter value violation is enabled (alarm and/or "
+                             "block), so null bytes in multipart parameter values are detected.")
+    return engine.result(meta, cid, "fail",
+                         "The Null in multi-part parameter value violation is not enabled (neither alarm "
+                         "nor block), so null bytes in multipart parameter values are not detected. Enable "
+                         "it with alarm and block.",
+                         severity="warning", score=2)
+
+
 def _check_illegal_repeated_header(pol, meta):
     """Illegal repeated header (VIOL_HEADER_REPEATED): simply verify the violation
     is enabled (alarm and/or block)."""
@@ -1140,6 +1155,7 @@ CHECKS = {
     "illegal_base64": _check_illegal_base64,
     "illegal_empty_param": _check_illegal_empty_param,
     "illegal_repeated_param": _check_illegal_repeated_param,
+    "null_multipart_param": _check_null_multipart_param,
     "illegal_repeated_header": _check_illegal_repeated_header,
     "url_signatures": _check_url_signatures,
     "signature_sets": _check_signature_sets,
