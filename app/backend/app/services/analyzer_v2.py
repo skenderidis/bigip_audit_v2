@@ -519,6 +519,65 @@ def _check_mandatory_param(pol, meta):
                          "violation.")
 
 
+def _check_mandatory_header_missing(pol, meta):
+    """Mandatory HTTP header (VIOL_MANDATORY_HEADER). Only meaningful when the
+    violation is enforced: if no header is marked mandatory it can never trigger."""
+    cid = "mandatory_header_missing"
+    if not engine.enforced(pol, "VIOL_MANDATORY_HEADER"):
+        return engine.result(meta, cid, "na",
+                             "Skipped — the Mandatory HTTP header (VIOL_MANDATORY_HEADER) violation is not "
+                             "enforced.")
+    mand = [h.get("name") for h in (pol.get("headers") or []) if h.get("mandatory") is True]
+    if not mand:
+        return engine.result(meta, cid, "fail",
+                             "The Mandatory HTTP header violation is enforced, but no header is marked "
+                             "mandatory, so the violation can never trigger.",
+                             severity="warning", score=1)
+    names = ", ".join(str(n) for n in mand[:10]) + (" …" if len(mand) > 10 else "")
+    return engine.result(meta, cid, "pass",
+                         f"{len(mand)} header(s) ({names}) are marked mandatory for the enforced "
+                         "mandatory-header violation.")
+
+
+def _check_param_file_uploads(pol, meta):
+    """File-upload parameters (VIOL_FILE_UPLOAD). Only meaningful when the
+    file-upload violation is enforced: a policy that enforces it but declares no
+    File Upload parameters has nothing for ASM to inspect."""
+    cid = "param_file_uploads"
+    if not engine.enforced(pol, "VIOL_FILE_UPLOAD", "VIOL_FILE_UPLOAD_IN_BODY"):
+        return engine.result(meta, cid, "na",
+                             "Skipped — the Disallowed file upload content (VIOL_FILE_UPLOAD) violation is "
+                             "not enforced.")
+    uploads = [p.get("name") for p in (pol.get("parameters") or [])
+               if (p.get("valueType") or "").lower() == "user-input" and p.get("dataType") == "file"]
+    if not uploads:
+        return engine.result(meta, cid, "fail",
+                             "The file-upload violation is enforced, but no parameters are configured as File "
+                             "Upload, so ASM cannot inspect uploaded file content.",
+                             severity="warning", score=2)
+    names = ", ".join(str(n) for n in uploads[:10]) + (" …" if len(uploads) > 10 else "")
+    return engine.result(meta, cid, "pass",
+                         f"{len(uploads)} file-upload parameter(s) ({names}) are declared for the enforced "
+                         "file-upload violation to inspect.")
+
+
+def _check_sensitive_param(pol, meta):
+    """Sensitive parameters list. Warns when only the default (password) is
+    present; passes once application-specific secrets have been added."""
+    cid = "sensitive_param"
+    sp = pol.get("sensitiveParameters") or []
+    only_default = len(sp) <= 1 and (not sp or (sp[0].get("name", "").lower() == "password"))
+    if only_default:
+        return engine.result(meta, cid, "fail",
+                             "Only the default sensitive parameter (password) is configured; application-"
+                             "specific password/secret parameters have not been added, so their values can "
+                             "appear in clear text in request logs and the event database.",
+                             severity="warning", score=2)
+    names = ", ".join(str(p.get("name")) for p in sp[:10]) + (" …" if len(sp) > 10 else "")
+    return engine.result(meta, cid, "pass",
+                         f"{len(sp)} sensitive parameter(s) ({names}) are masked in logs.")
+
+
 def _check_illegal_static_param(pol, meta):
     """Illegal static parameter value (VIOL_PARAMETER_STATIC_VALUE): static-value
     parameters are a positive hardening feature, so the presence of any passes;
@@ -1211,6 +1270,9 @@ CHECKS = {
     "illegal_base64": _check_illegal_base64,
     "illegal_empty_param": _check_illegal_empty_param,
     "mandatory_param": _check_mandatory_param,
+    "param_file_uploads": _check_param_file_uploads,
+    "sensitive_param": _check_sensitive_param,
+    "mandatory_header_missing": _check_mandatory_header_missing,
     "illegal_static_param": _check_illegal_static_param,
     "illegal_repeated_param": _check_illegal_repeated_param,
     "null_multipart_param": _check_null_multipart_param,

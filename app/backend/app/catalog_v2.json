@@ -307,6 +307,39 @@
     "risk": "Marking required fields mandatory lets the policy reject malformed or tampered requests that drop a required parameter. A policy with no mandatory parameters relies entirely on value checks and cannot enforce that required fields are present.",
     "remediation": "Review the parameters under Security > Policy > Parameters and mark the ones that must always be present (session tokens, required IDs) as mandatory."
   },
+  "param_file_uploads": {
+    "label": "File-upload parameters",
+    "violation": "VIOL_FILE_UPLOAD",
+    "violation_name": "Disallowed file upload content",
+    "section": "Parameters",
+    "severity": "warning",
+    "score": 2.0,
+    "txt": "When the file-upload violation is enforced, reports whether any parameters are configured as File Upload. If none are, ASM has no uploaded file content to inspect.",
+    "risk": "Malicious uploads (web shells, executables, malformed documents) are not checked for illegal content, allowing dangerous files to reach the application and back-end.",
+    "remediation": "Mark the file-upload parameters as File Upload and configure the allowed content and checks under Security > Parameters, ideally combined with antivirus (ICAP) inspection."
+  },
+  "sensitive_param": {
+    "label": "Sensitive parameters",
+    "violation": null,
+    "violation_name": "",
+    "section": "Parameters",
+    "severity": "warning",
+    "score": 2.0,
+    "txt": "Reports whether application-specific sensitive parameters have been added beyond the default (password). Sensitive parameters have their values masked in logs.",
+    "risk": "Values of sensitive parameters that are not flagged appear in clear text in request logs and the event database, risking exposure of passwords, tokens and other secrets to anyone with log access.",
+    "remediation": "Add all password/secret parameters to the sensitive parameters list under Security > Parameters so their values are masked in logs."
+  },
+  "mandatory_header_missing": {
+    "label": "Mandatory header missing",
+    "violation": "VIOL_MANDATORY_HEADER",
+    "violation_name": "Mandatory HTTP header is missing",
+    "section": "Headers",
+    "severity": "warning",
+    "score": 1.0,
+    "txt": "When the Mandatory HTTP header violation is enforced, reports whether any header is marked mandatory. If none is, the violation can never trigger.",
+    "risk": "Requests that omit headers the application requires (e.g. a header inserted by an upstream proxy) are not detected, letting direct-to-origin or malformed requests bypass expected controls.",
+    "remediation": "Mark the required header(s) as mandatory under Security > Headers so the violation is enforced."
+  },
   "illegal_static_param": {
     "label": "Illegal static parameter value",
     "violation": "VIOL_PARAMETER_STATIC_VALUE",

@@ -681,28 +681,12 @@ def check_parameters(pol: dict, cat: dict) -> list[dict]:
     # param_sig_disabled / param_star_sig_disabled / param_sig_overrides migrated to
     # analyzer_v2 (param_signatures); param_staging / param_star_staging migrated to
     # analyzer_v2 (param_staging).
-    file_uploads = 0
-    for p in pol["parameters"]:
-        vt = (p.get("valueType") or "").lower()
-        if vt == "user-input" and p.get("dataType") == "file":
-            file_uploads += 1
-
-    # Only meaningful when the file-upload violation is actually enforced: a
-    # policy that enforces "Disallowed file upload content" but has no File
-    # Upload parameters has nothing for ASM to inspect.
-    if _violation_enforced(pol, "VIOL_FILE_UPLOAD", "VIOL_FILE_UPLOAD_IN_BODY"):
-        if not file_uploads:
-            _push(out, _emit(cat, "param_file_uploads"))
-        else:
-            _push(out, _ok(cat, "param_file_uploads",
-                           f"{file_uploads} file-upload parameter(s) are declared for the enforced file-upload violation to inspect."))
-    else:
-        _push(out, _na(cat, "param_file_uploads",
-                       "the Disallowed File Upload (VIOL_FILE_UPLOAD) violation is not enforced"))
+    # param_file_uploads — fully migrated to analyzer_v2 (param_file_uploads).
 
     # Parameter protection enforced but only the wildcard (*) parameter exists —
     # the customer intends to protect parameters but hasn't declared any explicit
     # ones. Only meaningful when the Illegal Parameter violation is enforced.
+    params = pol["parameters"]
     if _violation_enforced(pol, "VIOL_PARAMETER"):
         has_star = any((p.get("name") or "") == "*" for p in params)
         non_wild = [p for p in params if (p.get("name") or "") != "*"]
@@ -718,25 +702,9 @@ def check_parameters(pol: dict, cat: dict) -> list[dict]:
 
 
 def check_headers(pol: dict, cat: dict) -> list[dict]:
-    out: list[dict] = []
-    hs = pol["headerSettings"]
-    # maximumHttpHeaderLength — migrated to analyzer_v2 (new catalog).
-
-    # Mandatory-header violation enforced but no header is marked mandatory —
-    # there is nothing for ASM to require.
-    if _violation_enforced(pol, "VIOL_MANDATORY_HEADER"):
-        mand = [h for h in pol["headers"] if h.get("mandatory") is True]
-        if not mand:
-            _push(out, _emit(cat, "mandatory_header_missing"))
-        else:
-            _push(out, _ok(cat, "mandatory_header_missing",
-                           f"{len(mand)} header(s) are marked mandatory for the enforced mandatory-header violation."))
-    else:
-        _push(out, _na(cat, "mandatory_header_missing",
-                       "the Mandatory Header (VIOL_MANDATORY_HEADER) violation is not enforced"))
-
-    # header_sig_disabled / header_sig_overrides migrated to analyzer_v2 (header_signatures).
-    return out
+    # maximumHttpHeaderLength, header_sig_disabled / header_sig_overrides and
+    # mandatory_header_missing — fully migrated to analyzer_v2.
+    return []
 
 
 def check_cookies(pol: dict, cat: dict) -> list[dict]:
@@ -786,14 +754,8 @@ def check_response_codes(pol: dict, cat: dict) -> list[dict]:
 
 
 def check_sensitive_parameters(pol: dict, cat: dict) -> list[dict]:
-    out: list[dict] = []
-    sp = pol["sensitiveParameters"]
-    if len(sp) <= 1 and (not sp or (sp[0].get("name", "").lower() == "password")):
-        _push(out, _emit(cat, "sensitive_param"))
-    else:
-        _push(out, _ok(cat, "sensitive_param",
-                       f"{len(sp)} sensitive parameter(s) are masked in logs."))
-    return out
+    # sensitive_param — fully migrated to analyzer_v2 (sensitive_param).
+    return []
 
 
 def check_trusted_ips(pol: dict, cat: dict) -> list[dict]:
@@ -943,11 +905,11 @@ ALL_CHECKS = [
     # check_signature_overview — migrated to analyzer_v2 (signature_staging / signatures_disabled / signatures_in_staging). Kept defined above.
     # check_urls — fully migrated to analyzer_v2 (url_staging, url_signatures).
     check_parameters,
-    check_headers,
+    # check_headers — fully migrated to analyzer_v2 (maximumHttpHeaderLength, header_signatures, mandatory_header_missing).
     check_cookies,
     # check_methods — migrated to analyzer_v2 (risky-methods check; replaces count + delete).
     check_response_codes,
-    check_sensitive_parameters,
+    # check_sensitive_parameters — fully migrated to analyzer_v2 (sensitive_param).
     check_trusted_ips,
     # check_ipi — migrated to analyzer_v2 (consolidated, alarm-aware IP Intelligence check).
     # check_file_types — fully migrated to analyzer_v2 (wildcard/allow-list, staging, length limits).
