@@ -498,6 +498,28 @@ def _check_illegal_empty_param(pol, meta):
                          severity="info", score=0)
 
 
+def _check_mandatory_param(pol, meta):
+    """Mandatory parameter is missing (VIOL_MANDATORY_PARAMETER): mandatory
+    parameters are a positive enforcement feature, so the presence of any passes;
+    having none is an informational suggestion."""
+    cid = "mandatory_param"
+    params = pol.get("parameters") or []
+    if not params:
+        return engine.result(meta, cid, "na", "Skipped — the policy defines no parameters.")
+    mandatory = [p.get("name") for p in params if p.get("mandatory") is True]
+    if not mandatory:
+        return engine.result(meta, cid, "fail",
+                             f"None of the {len(params)} parameter(s) are marked mandatory. Marking a "
+                             "parameter mandatory lets the policy reject requests that omit a required field "
+                             "— consider marking the ones that must always be present.",
+                             severity="info", score=0)
+    names = ", ".join(str(n) for n in mandatory[:10]) + (" …" if len(mandatory) > 10 else "")
+    return engine.result(meta, cid, "pass",
+                         f"{len(mandatory)} of {len(params)} parameter(s) are marked mandatory "
+                         f"({names}), so requests that omit them raise the Mandatory parameter is missing "
+                         "violation.")
+
+
 def _check_illegal_static_param(pol, meta):
     """Illegal static parameter value (VIOL_PARAMETER_STATIC_VALUE): static-value
     parameters are a positive hardening feature, so the presence of any passes;
@@ -1190,6 +1212,7 @@ CHECKS = {
     "param_staging": _check_param_staging,
     "illegal_base64": _check_illegal_base64,
     "illegal_empty_param": _check_illegal_empty_param,
+    "mandatory_param": _check_mandatory_param,
     "illegal_static_param": _check_illegal_static_param,
     "illegal_repeated_param": _check_illegal_repeated_param,
     "null_multipart_param": _check_null_multipart_param,

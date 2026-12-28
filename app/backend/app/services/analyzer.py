@@ -214,6 +214,7 @@ _VIOL_NAMES = {
     "VIOL_PARAMETER_REPEATED": "Illegal repeated parameter name",
     "VIOL_PARAMETER_MULTIPART_NULL_VALUE": "Null in multi-part parameter value",
     "VIOL_PARAMETER_STATIC_VALUE": "Illegal static parameter value",
+    "VIOL_MANDATORY_PARAMETER": "Mandatory parameter is missing",
 }
 
 # Which BIG-IP violation each control concerns. Controls NOT in this map are

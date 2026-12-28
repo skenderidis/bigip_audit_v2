@@ -296,6 +296,17 @@
     "risk": "Null bytes in multipart values are used to truncate strings and smuggle payloads past inspection and back-end parsers. If the violation is disabled, such values pass through unexamined.",
     "remediation": "Enable the Null in multi-part parameter value (VIOL_PARAMETER_MULTIPART_NULL_VALUE) violation with alarm and block under Security > Policy Building > Blocking."
   },
+  "mandatory_param": {
+    "label": "Mandatory parameter is missing",
+    "violation": "VIOL_MANDATORY_PARAMETER",
+    "violation_name": "Mandatory parameter is missing",
+    "section": "Parameters",
+    "severity": "info",
+    "score": 0.0,
+    "txt": "Reports how many parameters are marked mandatory. A mandatory parameter must be present on every matching request; omitting it raises the Mandatory parameter is missing violation.",
+    "risk": "Marking required fields mandatory lets the policy reject malformed or tampered requests that drop a required parameter. A policy with no mandatory parameters relies entirely on value checks and cannot enforce that required fields are present.",
+    "remediation": "Review the parameters under Security > Policy > Parameters and mark the ones that must always be present (session tokens, required IDs) as mandatory."
+  },
   "illegal_static_param": {
     "label": "Illegal static parameter value",
     "violation": "VIOL_PARAMETER_STATIC_VALUE",
