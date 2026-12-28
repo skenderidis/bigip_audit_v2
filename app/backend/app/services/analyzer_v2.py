@@ -487,15 +487,14 @@ def _check_illegal_empty_param(pol, meta):
         return engine.result(meta, cid, "na", "Skipped — the policy defines no parameters.")
     allowed = [p.get("name") for p in params if p.get("allowEmptyValue") is True]
     if not allowed:
-        return engine.result(meta, cid, "pass",
-                             f"None of the {len(params)} parameter(s) are configured to allow an empty "
-                             "value, so the Illegal empty parameter value violation applies to all of them.")
+        return engine.result(meta, cid, "fail",
+                             f"None of the {len(params)} parameter(s) are explicitly configured to allow "
+                             "an empty value.",
+                             severity="info", score=0)
     names = ", ".join(str(n) for n in allowed[:10]) + (" …" if len(allowed) > 10 else "")
-    return engine.result(meta, cid, "fail",
+    return engine.result(meta, cid, "pass",
                          f"{len(allowed)} of {len(params)} parameter(s) are explicitly configured to allow "
-                         f"an empty value ({names}), so the Illegal empty parameter value violation is not "
-                         "enforced for them.",
-                         severity="info", score=0)
+                         f"an empty value ({names}).")
 
 
 def _check_mandatory_param(pol, meta):
@@ -551,15 +550,14 @@ def _check_illegal_repeated_param(pol, meta):
         return engine.result(meta, cid, "na", "Skipped — the policy defines no parameters.")
     allowed = [p.get("name") for p in params if p.get("allowRepeatedName") is True]
     if not allowed:
-        return engine.result(meta, cid, "pass",
-                             f"None of the {len(params)} parameter(s) are configured to allow a repeated "
-                             "name, so the Illegal repeated parameter name violation applies to all of them.")
+        return engine.result(meta, cid, "fail",
+                             f"None of the {len(params)} parameter(s) are explicitly configured to allow "
+                             "a repeated name.",
+                             severity="info", score=0)
     names = ", ".join(str(n) for n in allowed[:10]) + (" …" if len(allowed) > 10 else "")
-    return engine.result(meta, cid, "fail",
+    return engine.result(meta, cid, "pass",
                          f"{len(allowed)} of {len(params)} parameter(s) are explicitly configured to allow "
-                         f"a repeated name ({names}), so the Illegal repeated parameter name violation is not "
-                         "enforced for them.",
-                         severity="info", score=0)
+                         f"a repeated name ({names}).")
 
 
 def _check_null_multipart_param(pol, meta):
