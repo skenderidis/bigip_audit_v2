@@ -216,6 +216,10 @@ _VIOL_NAMES = {
     "VIOL_PARAMETER_MULTIPART_NULL_VALUE": "Null in multi-part parameter value",
     "VIOL_PARAMETER_STATIC_VALUE": "Illegal static parameter value",
     "VIOL_MANDATORY_PARAMETER": "Mandatory parameter is missing",
+    "VIOL_PARAMETER_VALUE_METACHAR": "Illegal meta character in value",
+    "VIOL_PARAMETER_NAME_METACHAR": "Illegal meta character in parameter name",
+    "VIOL_URL_METACHAR": "Illegal meta character in URL",
+    "VIOL_HEADER_METACHAR": "Illegal meta character in header",
 }
 
 # Which BIG-IP violation each control concerns. Controls NOT in this map are

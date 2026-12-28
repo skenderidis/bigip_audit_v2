@@ -497,6 +497,85 @@ def _check_illegal_empty_param(pol, meta):
                          f"an empty value ({names}).")
 
 
+def _check_param_value_metachars(pol, meta):
+    """Illegal meta character in value (VIOL_PARAMETER_VALUE_METACHAR). User-defined
+    (user-input) parameters should have value meta-character checking enabled, and
+    per-character exceptions (allowed metachars) are surfaced for review."""
+    cid = "param_value_metachars"
+    if not engine.enforced(pol, "VIOL_PARAMETER_VALUE_METACHAR"):
+        return engine.result(meta, cid, "na",
+                             "Skipped — the Illegal meta character in value (VIOL_PARAMETER_VALUE_METACHAR) "
+                             "violation is not enforced.")
+    params = [p for p in (pol.get("parameters") or []) if (p.get("valueType") or "") == "user-input"]
+    if not params:
+        return engine.result(meta, cid, "na",
+                             "Skipped — the policy defines no user-input parameters.")
+    disabled = [p.get("name") for p in params if p.get("checkMetachars") is False]
+    exc = [(p.get("name"), [o.get("character") for o in (p.get("metacharOverrides") or [])
+                            if (o.get("action") or "").lower() == "allow"])
+           for p in params]
+    exc = [(n, chars) for n, chars in exc if chars]
+    if disabled:
+        dn = ", ".join(str(n) for n in disabled[:10]) + (" …" if len(disabled) > 10 else "")
+        msg = (f"{len(disabled)} of {len(params)} user-input parameter(s) have meta-character checking "
+               f"disabled on their value ({dn}), so illegal meta characters are not inspected for them.")
+        if exc:
+            en = ", ".join(f"{n} ({len(c)})" for n, c in exc[:10])
+            msg += f" Additionally {len(exc)} parameter(s) allow specific meta-character exceptions: {en}."
+        return engine.result(meta, cid, "fail", msg, severity="warning", score=5)
+    if exc:
+        en = ", ".join(f"{n} allows {len(c)}" for n, c in exc[:10])
+        return engine.result(meta, cid, "fail",
+                             f"All {len(params)} user-input parameter(s) have value meta-character checking "
+                             f"enabled, but {len(exc)} define per-character exceptions that allow specific "
+                             f"meta characters ({en}) — confirm each is intentional.",
+                             severity="info", score=0)
+    return engine.result(meta, cid, "pass",
+                         f"All {len(params)} user-input parameter(s) have value meta-character checking "
+                         "enabled with no allowed exceptions.")
+
+
+def _check_metachar_in_url(pol, meta):
+    """Illegal meta character in URL (VIOL_URL_METACHAR): verify enabled (alarm/block)."""
+    cid = "metachar_in_url"
+    if engine.enforced(pol, "VIOL_URL_METACHAR"):
+        return engine.result(meta, cid, "pass",
+                             "The Illegal meta character in URL violation is enabled (alarm and/or block).")
+    return engine.result(meta, cid, "fail",
+                         "The Illegal meta character in URL violation is not enabled (neither alarm nor "
+                         "block), so illegal meta characters in URLs are not detected. Enable it with alarm "
+                         "and block.",
+                         severity="warning", score=2)
+
+
+def _check_metachar_in_header(pol, meta):
+    """Illegal meta character in header (VIOL_HEADER_METACHAR): verify enabled."""
+    cid = "metachar_in_header"
+    if engine.enforced(pol, "VIOL_HEADER_METACHAR"):
+        return engine.result(meta, cid, "pass",
+                             "The Illegal meta character in header violation is enabled (alarm and/or block).")
+    return engine.result(meta, cid, "fail",
+                         "The Illegal meta character in header violation is not enabled (neither alarm nor "
+                         "block), so illegal meta characters in headers are not detected. Enable it with "
+                         "alarm and block.",
+                         severity="warning", score=2)
+
+
+def _check_metachar_in_param_name(pol, meta):
+    """Illegal meta character in parameter name (VIOL_PARAMETER_NAME_METACHAR):
+    verify enabled."""
+    cid = "metachar_in_param_name"
+    if engine.enforced(pol, "VIOL_PARAMETER_NAME_METACHAR"):
+        return engine.result(meta, cid, "pass",
+                             "The Illegal meta character in parameter name violation is enabled (alarm "
+                             "and/or block).")
+    return engine.result(meta, cid, "fail",
+                         "The Illegal meta character in parameter name violation is not enabled (neither "
+                         "alarm nor block), so illegal meta characters in parameter names are not detected. "
+                         "Enable it with alarm and block.",
+                         severity="warning", score=2)
+
+
 def _check_mandatory_param(pol, meta):
     """Mandatory parameter is missing (VIOL_MANDATORY_PARAMETER): mandatory
     parameters are a positive enforcement feature, so the presence of any passes;
@@ -1432,6 +1511,10 @@ CHECKS = {
     "illegal_base64": _check_illegal_base64,
     "illegal_empty_param": _check_illegal_empty_param,
     "mandatory_param": _check_mandatory_param,
+    "param_value_metachars": _check_param_value_metachars,
+    "metachar_in_url": _check_metachar_in_url,
+    "metachar_in_header": _check_metachar_in_header,
+    "metachar_in_param_name": _check_metachar_in_param_name,
     "param_file_uploads": _check_param_file_uploads,
     "sensitive_param": _check_sensitive_param,
     "mandatory_header_missing": _check_mandatory_header_missing,

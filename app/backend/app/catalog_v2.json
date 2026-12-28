@@ -461,6 +461,50 @@
     "risk": "Static-value parameters give the tightest possible enforcement for fields that only ever carry a known set of values. Few or no static parameters can mean the policy relies on looser value types where stricter enumeration would be safer.",
     "remediation": "Review the parameters defined as static values under Security > Policy > Parameters, and consider setting fields with a known, fixed set of values (toggles, enums) to the static value type."
   },
+  "param_value_metachars": {
+    "label": "Illegal meta character in value",
+    "violation": "VIOL_PARAMETER_VALUE_METACHAR",
+    "violation_name": "Illegal meta character in value",
+    "section": "Parameters",
+    "severity": "warning",
+    "score": 5.0,
+    "txt": "When the Illegal meta character in value violation is enforced, user-defined (user-input) parameters should have value meta-character checking enabled. Per-character exceptions that allow specific meta characters are surfaced for review.",
+    "risk": "A user-input parameter with meta-character checking disabled lets dangerous characters (quotes, angle brackets, null bytes) through in its value, opening injection paths. Each allowed exception re-admits a character the global set blocks.",
+    "remediation": "Enable meta-character checking on user-input parameters under Security > Policy > Parameters, and remove any character exceptions that are not genuinely required."
+  },
+  "metachar_in_url": {
+    "label": "Illegal meta character in URL",
+    "violation": "VIOL_URL_METACHAR",
+    "violation_name": "Illegal meta character in URL",
+    "section": "URLs",
+    "severity": "warning",
+    "score": 2.0,
+    "txt": "The Illegal meta character in URL violation detects disallowed meta characters in the request URL. It should be enabled (alarm and/or block).",
+    "risk": "Illegal meta characters in the URL path are used for path traversal, injection and parser-confusion attacks. If the violation is disabled, they pass through unexamined.",
+    "remediation": "Enable the Illegal meta character in URL (VIOL_URL_METACHAR) violation with alarm and block under Security > Policy Building > Blocking."
+  },
+  "metachar_in_header": {
+    "label": "Illegal meta character in header",
+    "violation": "VIOL_HEADER_METACHAR",
+    "violation_name": "Illegal meta character in header",
+    "section": "Headers",
+    "severity": "warning",
+    "score": 2.0,
+    "txt": "The Illegal meta character in header violation detects disallowed meta characters in header values. It should be enabled (alarm and/or block).",
+    "risk": "Illegal meta characters in headers are used for header injection, response splitting and parser-confusion attacks. If the violation is disabled, they pass through unexamined.",
+    "remediation": "Enable the Illegal meta character in header (VIOL_HEADER_METACHAR) violation with alarm and block under Security > Policy Building > Blocking."
+  },
+  "metachar_in_param_name": {
+    "label": "Illegal meta character in parameter name",
+    "violation": "VIOL_PARAMETER_NAME_METACHAR",
+    "violation_name": "Illegal meta character in parameter name",
+    "section": "Parameters",
+    "severity": "warning",
+    "score": 2.0,
+    "txt": "The Illegal meta character in parameter name violation detects disallowed meta characters in parameter names. It should be enabled (alarm and/or block).",
+    "risk": "Illegal meta characters in parameter names are used to smuggle parameters past inspection and confuse back-end parsers. If the violation is disabled, they pass through unexamined.",
+    "remediation": "Enable the Illegal meta character in parameter name (VIOL_PARAMETER_NAME_METACHAR) violation with alarm and block under Security > Policy Building > Blocking."
+  },
   "illegal_base64": {
     "label": "Illegal Base64 value",
     "violation": "VIOL_PARAMETER_VALUE_BASE64",
