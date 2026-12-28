@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import { Card, PageHeader, Btn } from '../components/ui'
 import AuditTable from '../components/AuditTable'
+import Modal from '../components/Modal'
 import { getAuditPolicy, getPolicyConfig, analyzePolicy, deleteFinding, downloadPolicySummary, downloadPolicyReport, getPolicyReviewV2, dismissV2Finding } from '../api/auditPolicies'
 import { configScore, configGrade } from '../lib/configScore'
 
@@ -90,6 +91,7 @@ export default function PolicyDetail() {
   const [busy, setBusy] = useState(false)
   const [showPassed, setShowPassed] = useState(true)
   const [hideDismissed, setHideDismissed] = useState(false)
+  const [inspect, setInspect] = useState(null)   // finding row shown in the evidence modal
   const [reviewV2, setReviewV2] = useState([])   // migrated (new-catalog) results
 
   const load = () => {
@@ -102,14 +104,17 @@ export default function PolicyDetail() {
   // The policy review is driven ONLY by the new catalog (analyzer_v2), computed
   // live. Legacy-analyzer findings are not shown on this page.
   // Actionable suggestions the user has NOT dismissed — these drive the score.
+  const toRow = (r, extra = {}) => ({
+    severity: r.severity, message: r.message, category: r.category, score: r.score,
+    violation: r.control, control: r.control, label: r.label, risk: r.risk,
+    remediation: r.remediation, evidence: r.evidence || [], ...extra,
+  })
   const findingRows = useMemo(
-    () => reviewV2.filter(r => V2_ACTIONABLE.includes(r.status) && !r.dismissed)
-      .map(r => ({ severity: r.severity, message: r.message, category: r.category, score: r.score, violation: r.control, control: r.control })),
+    () => reviewV2.filter(r => V2_ACTIONABLE.includes(r.status) && !r.dismissed).map(r => toRow(r)),
     [reviewV2])
   // Dismissed (accepted) suggestions — excluded from the score, shown greyed.
   const dismissedRows = useMemo(
-    () => reviewV2.filter(r => V2_ACTIONABLE.includes(r.status) && r.dismissed)
-      .map(r => ({ severity: r.severity, message: r.message, category: r.category, score: r.score, violation: r.control, control: r.control, _dismissed: true })),
+    () => reviewV2.filter(r => V2_ACTIONABLE.includes(r.status) && r.dismissed).map(r => toRow(r, { _dismissed: true })),
     [reviewV2])
   const passedChecks = useMemo(
     () => reviewV2.filter(r => r.status === 'pass')
@@ -214,6 +219,13 @@ export default function PolicyDetail() {
                 { key: 'message', header: 'Suggestions' },
                 { key: 'severity', header: 'Severity', cell: (r) => SEV_LABEL[r.severity] || r.severity, sortValue: (r) => ({ error: 0, warning: 1, info: 2, pass: 3, skipped: 4 }[r.severity] ?? 9) },
                 { key: 'category', header: 'Category' },
+                { key: '_inspect', header: '', sortable: false, align: 'right', cell: (r) => (
+                  (r.evidence && r.evidence.length) ? (
+                    <button onClick={() => setInspect(r)} title={`Inspect evidence (${r.evidence.length})`} className="text-gray-300 hover:text-sky-600">
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={1.75} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-4.35-4.35M11 18a7 7 0 100-14 7 7 0 000 14z" /></svg>
+                    </button>
+                  ) : null
+                ) },
                 { key: '_del', header: '', sortable: false, align: 'right', cell: (r) => {
                   if (r._idx != null) return (
                     <button onClick={() => removeFinding(r._idx)} title="Dismiss suggestion" className="text-gray-300 hover:text-rose-600">
@@ -239,6 +251,31 @@ export default function PolicyDetail() {
           </div>
         </Card>
       </div>
+
+      {/* Evidence modal */}
+      {inspect && (
+        <Modal title={inspect.label || 'Evidence'} onClose={() => setInspect(null)} maxWidth="max-w-xl">
+          <div className="flex items-center gap-2 mb-3">
+            <SevIcon sev={inspect.severity} />
+            <span className="text-xs font-medium text-gray-500">{SEV_LABEL[inspect.severity] || inspect.severity} · {inspect.category}</span>
+          </div>
+          <p className="text-sm text-gray-700 mb-4">{inspect.message}</p>
+          <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5">
+            Evidence ({inspect.evidence.length})
+          </div>
+          <ul className="max-h-72 overflow-y-auto rounded-md border border-gray-100 bg-gray-50 divide-y divide-gray-100">
+            {inspect.evidence.map((e, i) => (
+              <li key={i} className="px-3 py-1.5 text-sm text-gray-700 font-mono break-all">{e}</li>
+            ))}
+          </ul>
+          {inspect.remediation && (
+            <div className="mt-4">
+              <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Remediation</div>
+              <p className="text-sm text-gray-700">{inspect.remediation}</p>
+            </div>
+          )}
+        </Modal>
+      )}
 
       {/* Configuration Review */}
       <Card>
