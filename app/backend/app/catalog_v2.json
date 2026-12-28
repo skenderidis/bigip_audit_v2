@@ -241,6 +241,28 @@
     "risk": "Without Brute Force protection (or with it enabled but no login pages to watch), attackers can make unlimited automated login attempts, enabling password-guessing and credential-stuffing against user accounts.",
     "remediation": "Enable Brute Force protection and define the application's login page(s) under Security > Policy > Brute Force Attack Preventions / Login Pages, so repeated login attempts are detected and mitigated."
   },
+  "cookie_signatures": {
+    "label": "Cookie attack-signature coverage",
+    "violation": "VIOL_ATTACK_SIGNATURE",
+    "violation_name": "Attack signature detected",
+    "section": "Cookies",
+    "severity": "warning",
+    "score": 2.0,
+    "txt": "Cookie entities should have attack-signature checks enabled so injection and exploit payloads in cookie values are caught. A cookie with signature checks disabled — or the wildcard (*) cookie, which covers every cookie — leaves those values unchecked. Per-entity signature overrides should also be reviewed.",
+    "risk": "A cookie with attack-signature checks disabled lets exploit payloads through in its value; the wildcard cookie disables them for every cookie. Per-entity overrides may silently disable signatures that would otherwise catch attacks.",
+    "remediation": "Enable attack-signature checks on all cookies (especially the wildcard *) under Security > Policy > Cookies, and review any per-entity signature overrides to confirm the disabled signatures are intended."
+  },
+  "cookie_staging": {
+    "label": "Cookies in staging",
+    "violation": null,
+    "violation_name": "",
+    "section": "Cookies",
+    "severity": "warning",
+    "score": 2.0,
+    "txt": "Cookies in staging have their checks (attack signatures, enforcement) logged but not enforced. A staged wildcard (*) cookie suspends enforcement for every cookie it matches.",
+    "risk": "While a cookie is in staging, violations on it are logged but not blocked, so tampering or injection in that cookie passes through. A staged wildcard cookie suspends enforcement for all cookies.",
+    "remediation": "Once learning is complete, take the staged cookies (especially the wildcard *) out of staging under Security > Policy > Cookies so their checks are enforced."
+  },
   "signature_sets": {
     "label": "Attack-signature sets",
     "violation": "VIOL_ATTACK_SIGNATURE",

@@ -807,31 +807,9 @@ def check_cookies(pol: dict, cat: dict) -> list[dict]:
                        "the Modified ASM Cookie (VIOL_ASM_COOKIE_MODIFIED) violation is not enforced"))
 
     # Cookie attribute checks (SameSite / Secure / HttpOnly) migrated to analyzer_v2.
-    staging = sig_disabled = overrides = 0
-    star_staging = star_sig_disabled = 0
-    for c in cookies:
-        is_star = c.get("name") == "*"
-        if c.get("performStaging"):
-            if is_star: star_staging += 1
-            else:       staging += 1
-        if c.get("attackSignaturesCheck") is False:
-            if is_star: star_sig_disabled += 1
-            else:       sig_disabled += 1
-        if c.get("signatureOverrides"):
-            overrides += 1
-    if star_staging:
-        _push(out, _emit(cat, "cookie_star_staging"))
-    if star_sig_disabled:
-        _push(out, _emit(cat, "cookie_star_sig_disabled"))
-    if staging:
-        _push(out, _emit(cat, "staged_cookies", f"({staging} cookie(s))"))
-    if sig_disabled:
-        _push(out, _emit(cat, "cookie_sig_disabled", f"({sig_disabled} cookie(s))"))
-    if overrides:
-        _push(out, _emit(cat, "cookie_sig_overrides", f"({overrides} cookie(s))"))
-    if cookies and not (star_staging or star_sig_disabled or staging or sig_disabled):
-        _push(out, _ok(cat, "cookie_sig_disabled",
-                       f"All {len(cookies)} cookie(s) enforce attack-signature checks and none are left in staging."))
+    # cookie_sig_disabled / cookie_star_sig_disabled / cookie_sig_overrides migrated
+    # to analyzer_v2 (cookie_signatures); cookie_star_staging / staged_cookies migrated
+    # to analyzer_v2 (cookie_staging).
     return out
 
 

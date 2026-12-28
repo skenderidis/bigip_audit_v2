@@ -292,6 +292,9 @@ def _cookies(root):
     out = []
     for h in root.iter("headers"):
         for c in h.findall("allowed_modified_cookie"):
+            overrides = [{"signatureId": a.get("sig_id"),
+                          "enabled": (a.text or "").strip().lower() != "disabled"}
+                         for a in c.findall("attack_signature")]
             out.append({
                 "name": c.get("name"),
                 "type": c.get("type"),  # explicit / wildcard
@@ -299,8 +302,9 @@ def _cookies(root):
                 "performStaging": _b(_txt(c, "in_staging", "false")),
                 "accessibleOnlyThroughTheHttpProtocol": _b(_txt(c, "http_only", "false")),
                 "securedOverHttpsConnection": _b(_txt(c, "secure", "false")),
-                "insertSameSiteAttribute": _txt(c, "same_site") or None,
+                "insertSameSiteAttribute": _txt(c, "same_site_attribute") or None,
                 "attackSignaturesCheck": _b(_txt(c, "check_signatures", "true")),
+                "signatureOverrides": overrides,
             })
     return out
 

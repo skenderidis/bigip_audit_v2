@@ -475,6 +475,59 @@ def _check_cookie_samesite(pol, meta):
                               lambda c: (c.get("insertSameSiteAttribute") or "none").lower() == "none", "SameSite")
 
 
+def _check_cookie_signatures(pol, meta):
+    """Consolidated cookie_sig_disabled + cookie_star_sig_disabled +
+    cookie_sig_overrides: attack-signature coverage on cookie entities."""
+    cid = "cookie_signatures"
+    cookies = pol.get("cookies") or []
+    if not cookies:
+        return engine.result(meta, cid, "na", "Skipped — no cookies are defined on the policy.")
+    star_off = [c for c in cookies if c.get("name") == "*" and c.get("attackSignaturesCheck") is False]
+    off = [c for c in cookies if c.get("name") != "*" and c.get("attackSignaturesCheck") is False]
+    overrides = [c for c in cookies if c.get("signatureOverrides")]
+    ov = f" {len(overrides)} cookie(s) also carry per-entity signature overrides." if overrides else ""
+    if star_off:
+        return engine.result(meta, cid, "fail",
+                             "The wildcard (*) cookie has attack-signature checks disabled, so signatures "
+                             f"are not evaluated for any cookie it matches.{ov}",
+                             severity="warning", score=3)
+    if off:
+        return engine.result(meta, cid, "fail",
+                             f"{len(off)} cookie(s) have attack-signature checks disabled, so signatures "
+                             f"are not evaluated on them.{ov}",
+                             severity="warning", score=2)
+    if overrides:
+        return engine.result(meta, cid, "fail",
+                             f"{len(overrides)} cookie(s) have per-entity attack-signature overrides. "
+                             "Confirm the overridden (disabled) signatures are intended.",
+                             severity="info", score=0)
+    return engine.result(meta, cid, "pass",
+                         f"All {len(cookies)} cookie(s) have attack-signature checks enabled with no "
+                         "per-entity overrides.")
+
+
+def _check_cookie_staging(pol, meta):
+    """Consolidated cookie_star_staging + staged_cookies: a staged wildcard (*)
+    cookie escalates (covers every cookie it matches)."""
+    cid = "cookie_staging"
+    cookies = pol.get("cookies") or []
+    if not cookies:
+        return engine.result(meta, cid, "na", "Skipped — no cookies are defined on the policy.")
+    staged = [c for c in cookies if c.get("performStaging")]
+    if not staged:
+        return engine.result(meta, cid, "pass",
+                             f"No cookies are in staging; all {len(cookies)} are actively enforced.")
+    if any(c.get("name") == "*" for c in staged):
+        return engine.result(meta, cid, "fail",
+                             f"The wildcard (*) cookie is in staging, so cookie checks are not enforced "
+                             f"for any cookie it matches ({len(staged)} cookie(s) staged in total).",
+                             severity="warning", score=4)
+    return engine.result(meta, cid, "fail",
+                         f"{len(staged)} of {len(cookies)} cookie(s) are in staging, so their checks are "
+                         "not yet enforced.",
+                         severity="warning", score=2)
+
+
 def _learning_mode_check(pol, meta, cid, mode, setting, noun):
     """Standalone Policy-Builder learning-mode suggestion: report the mode and,
     when it is not 'Always', recommend 'Always' for a comprehensive whitelist."""
@@ -873,6 +926,8 @@ CHECKS = {
     "accessibleOnlyThroughTheHttpProtocol": _check_cookie_httponly,
     "securedOverHttpsConnection": _check_cookie_secure,
     "insertSameSiteAttribute": _check_cookie_samesite,
+    "cookie_signatures": _check_cookie_signatures,
+    "cookie_staging": _check_cookie_staging,
     "signature_sets": _check_signature_sets,
     "signature_staging": _check_signature_staging,
     "signatures_disabled": _check_signatures_disabled,
