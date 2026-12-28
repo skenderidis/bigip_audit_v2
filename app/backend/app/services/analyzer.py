@@ -208,6 +208,7 @@ _VIOL_NAMES = {
     "VIOL_PLAINTEXT_FORMAT": "Plain text data does not comply with format settings",
     "VIOL_GWT_FORMAT": "GWT data does not comply with format settings",
     "VIOL_GRAPHQL_FORMAT": "GraphQL data does not comply with format settings",
+    "VIOL_PARAMETER_VALUE_BASE64": "Illegal Base64 value",
 }
 
 # Which BIG-IP violation each control concerns. Controls NOT in this map are

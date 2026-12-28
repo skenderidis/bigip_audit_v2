@@ -478,6 +478,28 @@ def _check_cookie_samesite(pol, meta):
 _PARAM_SIG_SKIP_VTYPES = ("ignore", "xml", "json", "dynamic-content", "static-content")
 
 
+def _check_illegal_base64(pol, meta):
+    """Illegal Base64 value (VIOL_PARAMETER_VALUE_BASE64): only does something if
+    some parameter has Base64 value checking enabled for it to validate."""
+    cid = "illegal_base64"
+    if not engine.enforced(pol, "VIOL_PARAMETER_VALUE_BASE64"):
+        return engine.result(meta, cid, "na",
+                             "Skipped — the Illegal Base64 value (VIOL_PARAMETER_VALUE_BASE64) violation "
+                             "is not enforced.")
+    params = pol.get("parameters") or []
+    b64 = [p for p in params if p.get("isBase64") is True]
+    if not b64:
+        return engine.result(meta, cid, "fail",
+                             "The Illegal Base64 value violation is enforced, but no parameters have "
+                             "Base64 value checking enabled, so there is nothing to validate and the "
+                             "violation can never trigger. Enable Base64 decoding on the parameters that "
+                             "carry Base64-encoded values.",
+                             severity="warning", score=2)
+    return engine.result(meta, cid, "pass",
+                         f"The Illegal Base64 value violation is enforced and {len(b64)} parameter(s) "
+                         "have Base64 value checking enabled, so their decoded values are validated.")
+
+
 def _check_param_signatures(pol, meta):
     """Consolidated param_sig_disabled + param_star_sig_disabled +
     param_sig_overrides. Value types whose content is not signature-scanned the
@@ -1061,6 +1083,7 @@ CHECKS = {
     "header_signatures": _check_header_signatures,
     "param_signatures": _check_param_signatures,
     "param_staging": _check_param_staging,
+    "illegal_base64": _check_illegal_base64,
     "url_signatures": _check_url_signatures,
     "signature_sets": _check_signature_sets,
     "signature_staging": _check_signature_staging,
