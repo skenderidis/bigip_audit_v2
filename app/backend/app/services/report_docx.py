@@ -235,20 +235,24 @@ def _posture(suggestions):
 _SEV_LABEL = {"error": "High", "warning": "Medium", "info": "Low"}
 
 
-def _security_assessment(doc, suggestions):
-    """Security-oriented assessment: a posture summary (risk-weighted score +
-    severity breakdown) followed by a prioritised findings table that spells
-    out, for every open finding, the security risk and the remediation."""
+_SEV_HEADING = {"error": "High-Risk Findings", "warning": "Medium-Risk Findings",
+                "info": "Low-Risk Findings"}
+
+
+def _posture_block(doc, suggestions):
+    """Executive summary: risk-weighted posture score + grade and a High /
+    Medium / Low severity breakdown. The detail lives in one section per
+    recommendation below (see _findings_sections)."""
     score, grade, counts = _posture(suggestions)
-    doc.add_heading("Security Assessment", level=3)
+    doc.add_heading("Security Assessment", level=2)
     p = doc.add_paragraph()
     p.add_run("Security posture score: ").bold = True
     p.add_run(f"{score}/100  (Grade {grade})")
-    p = doc.add_paragraph(
-        "Findings are rated by security impact — High (error), Medium (warning) "
-        "and Low (info). Each finding states the exposure it creates and the "
-        "remediation that closes it. Accepted (dismissed) items are excluded.")
-
+    doc.add_paragraph(
+        "Each recommendation below is a self-contained section: what was found, "
+        "the security risk it creates, and how to remediate it. Findings are "
+        "rated by security impact — High, Medium and Low. Accepted (dismissed) "
+        "items are excluded.")
     sv = _grid(doc, ["High", "Medium", "Low", "Total open"])
     cells = sv.add_row().cells
     cells[0].text = str(counts["error"])
@@ -257,44 +261,50 @@ def _security_assessment(doc, suggestions):
     cells[3].text = str(counts["error"] + counts["warning"] + counts["info"])
     doc.add_paragraph()
 
-    table = _grid(doc, ["#", "Risk", "Security Finding & Exposure", "Remediation"])
+
+def _finding_field(doc, label, text):
+    """A labelled prose block inside a recommendation section."""
+    p = doc.add_paragraph()
+    r = p.add_run(label)
+    r.bold = True
+    p.add_run(_txt(text or "-"))
+
+
+def _findings_sections(doc, suggestions):
+    """One section per recommendation, grouped by risk level. Each finding gets
+    its own heading and is expanded with the security risk and the remediation
+    the catalog associates with the check."""
+    doc.add_heading("Security Findings & Recommendations", level=1)
+    if not suggestions:
+        doc.add_paragraph("No open security findings — the policy passed all checks.")
+        return
     n = 0
     for sev in ("error", "warning", "info"):
-        for f in suggestions:
-            if f.get("severity") != sev:
-                continue
+        group = [f for f in suggestions if f.get("severity") == sev]
+        if not group:
+            continue
+        doc.add_heading(f"{_SEV_HEADING[sev]} ({len(group)})", level=2)
+        for f in group:
             n += 1
-            cells = table.add_row().cells
-            cells[0].text = str(n)
-            run = cells[1].paragraphs[0].add_run()
+            title = f.get("label") or f.get("txt") or "Finding"
+            h = doc.add_heading(f"{n}. {_txt(title)}", level=3)
+            # risk-level + category line
+            meta = doc.add_paragraph()
+            run = meta.add_run()
             icon = _ICON.get(sev)
             try:
                 if icon and os.path.exists(icon):
-                    run.add_picture(icon, width=Inches(0.18), height=Inches(0.18))
+                    run.add_picture(icon, width=Inches(0.16), height=Inches(0.16))
             except Exception:
                 pass
-            cells[1].paragraphs[0].add_run(" " + _SEV_LABEL.get(sev, sev))
-            fp = cells[2].paragraphs[0]
-            if f.get("label"):
-                fp.add_run(_txt(f.get("label"))).bold = True
-            if f.get("txt"):
-                cells[2].add_paragraph(_txt(f.get("txt")))
-            if f.get("risk"):
-                rp = cells[2].add_paragraph()
-                rr = rp.add_run("Risk: ")
-                rr.bold = True
-                rr.italic = True
-                rp.add_run(_txt(f.get("risk")))
-            cells[3].text = _txt(f.get("remediation") or "-")
-    if n == 0:
-        cells = table.add_row().cells
-        cells[0].text = "-"
-        cells[2].text = "No open security findings — the policy passed all checks."
-    _set_col_width(table.columns[0], Cm(0.8))
-    _set_col_width(table.columns[1], Cm(2.2))
-    _set_col_width(table.columns[2], Cm(9.3))
-    _set_col_width(table.columns[3], Cm(6))
-    return table
+            mr = meta.add_run(f"  Risk level: {_SEV_LABEL.get(sev, sev)}")
+            mr.bold = True
+            if f.get("section"):
+                meta.add_run(f"   ·   Area: {_txt(f.get('section'))}")
+            _finding_field(doc, "Finding: ", f.get("txt"))
+            _finding_field(doc, "Security risk: ", f.get("risk"))
+            _finding_field(doc, "Remediation: ", f.get("remediation"))
+            doc.add_paragraph()
 
 
 def _entity_list_table(doc, items, name_keys=("name",), extra=()):
@@ -479,9 +489,16 @@ def build_full_report(row) -> bytes:
         cells[2].text = str((c.get("staging", 0) or 0) + (c.get("disabled", 0) or 0))
     doc.add_paragraph()
 
-    # ---- Security Assessment (posture + prioritised findings w/ risk) ----
-    _security_assessment(doc, suggestions)
+    # ---- Security Assessment: posture summary + one section per finding ----
+    _posture_block(doc, suggestions)
+    _findings_sections(doc, suggestions)
     doc.add_paragraph()
+
+    # ---- Configuration Reference (factual config backing the findings) ----
+    doc.add_heading("Configuration Reference", level=1)
+    doc.add_paragraph(
+        "The sections below document the policy configuration that the findings "
+        "above are based on.")
 
     # ---- General settings ----
     doc.add_heading("General Settings", level=3)
@@ -501,7 +518,6 @@ def build_full_report(row) -> bytes:
         ("Max Cookie Length", general.get("maximumCookieHeaderLength")),
     ])
     doc.add_paragraph()
-    _inline_suggestions(doc, suggestions, "Overview")
 
     # ---- Learning (Policy Builder) ----
     doc.add_heading("Learning Configuration", level=3)
@@ -519,7 +535,6 @@ def build_full_report(row) -> bytes:
         ("Learn Redirection Domains", pb_redir.get("learnExplicitRedirectionDomains")),
     ])
     doc.add_paragraph()
-    _inline_suggestions(doc, suggestions, "Policy Builder")
 
     # ---- Trusted IPs (whitelist) ----
     doc.add_heading("Trusted IPs", level=3)
@@ -528,7 +543,6 @@ def build_full_report(row) -> bytes:
                        name_keys=("ipAddress", "name"),
                        extra=[("Netmask", lambda e: e.get("ipMask"))])
     doc.add_paragraph()
-    _inline_suggestions(doc, suggestions, "Trusted IPs")
 
     # ---- Blocking settings (all violations) ----
     doc.add_heading("Blocking Settings", level=3)
@@ -542,7 +556,6 @@ def build_full_report(row) -> bytes:
         cells[3].text = _yn(v.get("block"))
     _set_col_width(bs.columns[0], Cm(9.5))
     doc.add_paragraph()
-    _inline_suggestions(doc, suggestions, "Blocking Settings")
 
     # ---- HTTP Compliance ----
     doc.add_heading("Compliance Violations", level=3)
@@ -550,7 +563,6 @@ def build_full_report(row) -> bytes:
     _entity_list_table(doc, lists.get("compliance"),
                        name_keys=("description", "name"))
     doc.add_paragraph()
-    _inline_suggestions(doc, suggestions, "HTTP Compliance")
 
     # ---- Evasions ----
     doc.add_heading("Evasion Techniques", level=3)
@@ -558,7 +570,6 @@ def build_full_report(row) -> bytes:
     _entity_list_table(doc, lists.get("evasions"),
                        name_keys=("description", "name"))
     doc.add_paragraph()
-    _inline_suggestions(doc, suggestions, "Evasions")
 
     # ---- Signatures ----
     doc.add_heading("Signatures", level=3)
@@ -585,7 +596,6 @@ def build_full_report(row) -> bytes:
         cells[2].text = _yn(s.get("alarm"))
         cells[3].text = _yn(s.get("block"))
     doc.add_paragraph()
-    _inline_suggestions(doc, suggestions, "Signatures")
 
     # ---- File Types ----
     doc.add_heading("File Types", level=3)
@@ -597,7 +607,6 @@ def build_full_report(row) -> bytes:
         ("Request Len", lambda e: e.get("requestLength")),
     ])
     doc.add_paragraph()
-    _inline_suggestions(doc, suggestions, "File Types")
 
     # ---- URLs ----
     doc.add_heading("URLs", level=3)
@@ -610,7 +619,6 @@ def build_full_report(row) -> bytes:
             ("Check Signatures", lambda e: _yn(e.get("attackSignaturesCheck"))),
         ])
     doc.add_paragraph()
-    _inline_suggestions(doc, suggestions, "URLs")
 
     # ---- Parameters ----
     doc.add_heading("Parameters", level=3)
@@ -625,7 +633,6 @@ def build_full_report(row) -> bytes:
     doc.add_paragraph("Sensitive Parameters:")
     _entity_list_table(doc, lists.get("sensitive_parameters"))
     doc.add_paragraph()
-    _inline_suggestions(doc, suggestions, "Parameters")
 
     # ---- Headers ----
     doc.add_heading("Headers", level=3)
@@ -634,7 +641,6 @@ def build_full_report(row) -> bytes:
         ("Mandatory", lambda e: _yn(e.get("mandatory"))),
     ])
     doc.add_paragraph()
-    _inline_suggestions(doc, suggestions, "Headers")
 
     # ---- Cookies ----
     doc.add_heading("Cookies", level=3)
@@ -643,7 +649,6 @@ def build_full_report(row) -> bytes:
         ("Enforcement", lambda e: e.get("enforcementType")),
     ])
     doc.add_paragraph()
-    _inline_suggestions(doc, suggestions, "Cookies")
 
     # ---- IP Intelligence ----
     doc.add_heading("IP Intelligence", level=3)
@@ -652,25 +657,21 @@ def build_full_report(row) -> bytes:
     _entity_list_table(doc, (ipi.get("ipIntelligenceCategories") or ipi.get("categories")),
                        name_keys=("category", "name"))
     doc.add_paragraph()
-    _inline_suggestions(doc, suggestions, "IP Intelligence")
 
     # ---- Redirection Domains ----
     doc.add_heading("Redirection Domains", level=3)
     _entity_list_table(doc, lists.get("redirection_domains"), name_keys=("domainName", "name"))
     doc.add_paragraph()
-    _inline_suggestions(doc, suggestions, "Redirection Domains")
 
     # ---- Methods ----
     doc.add_heading("Methods", level=3)
     _entity_list_table(doc, lists.get("methods"))
     doc.add_paragraph()
-    _inline_suggestions(doc, suggestions, "Methods")
 
     # ---- Response Codes ----
     doc.add_heading("Response Codes", level=3)
     _entity_list_table(doc, lists.get("response_codes"), name_keys=("responseCode", "name"))
     doc.add_paragraph()
-    _inline_suggestions(doc, suggestions, "Response Codes")
 
     # ---- Geolocation ----
     doc.add_heading("Geolocation", level=3)
@@ -684,7 +685,6 @@ def build_full_report(row) -> bytes:
     else:
         doc.add_paragraph("None configured.")
     doc.add_paragraph()
-    _inline_suggestions(doc, suggestions, "Geolocation")
 
     return _tobytes(doc)
 
