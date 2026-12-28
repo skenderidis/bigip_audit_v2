@@ -500,8 +500,9 @@ def _check_illegal_empty_param(pol, meta):
 
 
 def _check_illegal_static_param(pol, meta):
-    """Illegal static parameter value (VIOL_PARAMETER_STATIC_VALUE): report how many
-    parameters are defined as static values (value type 'static content'). Info."""
+    """Illegal static parameter value (VIOL_PARAMETER_STATIC_VALUE): static-value
+    parameters are a positive hardening feature, so the presence of any passes;
+    having none is an informational suggestion."""
     cid = "illegal_static_param"
     params = pol.get("parameters") or []
     if not params:
@@ -514,11 +515,10 @@ def _check_illegal_static_param(pol, meta):
                              "ever carry a known set of values — consider defining them where applicable.",
                              severity="info", score=0)
     names = ", ".join(str(n) for n in static[:10]) + (" …" if len(static) > 10 else "")
-    return engine.result(meta, cid, "fail",
+    return engine.result(meta, cid, "pass",
                          f"{len(static)} of {len(params)} parameter(s) are defined as static values "
                          f"({names}), so only a fixed set of values is accepted and any other value raises "
-                         "the Illegal static parameter value violation.",
-                         severity="info", score=0)
+                         "the Illegal static parameter value violation.")
 
 
 def _check_illegal_repeated_param(pol, meta):
