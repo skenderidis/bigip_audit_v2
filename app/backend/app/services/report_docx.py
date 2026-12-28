@@ -215,6 +215,7 @@ def _findings_as_suggestions(row):
             "remediation": r.get("remediation") or "",
             "score": float(r.get("score") or 0),
             "control": r.get("control"),
+            "evidence": r.get("evidence") or [],
         })
     return out
 
@@ -270,6 +271,20 @@ def _finding_field(doc, label, text):
     p.add_run(_txt(text or "-"))
 
 
+def _evidence_block(doc, evidence):
+    """Bulleted evidence — the specific items (URLs, parameters, disabled
+    sub-checks, ...) that triggered the finding. Omitted when there is none."""
+    if not evidence:
+        return
+    p = doc.add_paragraph()
+    p.add_run("Evidence:").bold = True
+    for item in evidence:
+        try:
+            doc.add_paragraph(_txt(item), style="List Bullet")
+        except Exception:
+            doc.add_paragraph("• " + _txt(item))
+
+
 def _findings_sections(doc, suggestions):
     """One section per recommendation, grouped by risk level. Each finding gets
     its own heading and is expanded with the security risk and the remediation
@@ -302,6 +317,7 @@ def _findings_sections(doc, suggestions):
             if f.get("section"):
                 meta.add_run(f"   ·   Area: {_txt(f.get('section'))}")
             _finding_field(doc, "Finding: ", f.get("txt"))
+            _evidence_block(doc, f.get("evidence"))
             _finding_field(doc, "Security risk: ", f.get("risk"))
             _finding_field(doc, "Remediation: ", f.get("remediation"))
             doc.add_paragraph()

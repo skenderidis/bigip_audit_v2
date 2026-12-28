@@ -135,12 +135,16 @@ def blocking(pol: dict, name: str) -> bool:
 
 
 def result(meta: dict, cid: str, state: str, message: str,
-           severity: str = None, score=None) -> dict:
+           severity: str = None, score=None, evidence=None) -> dict:
     """Build a control-shaped result. `state` is 'fail' | 'pass' | 'na'.
 
     severity/score override the catalog defaults for a failing result — used by
     graduated checks (e.g. a single control whose severity depends on how bad
-    the finding is). When omitted, the catalog entry's values are used."""
+    the finding is). When omitted, the catalog entry's values are used.
+
+    `evidence` is an optional list of the specific offending items (URL names,
+    parameter names, disabled sub-checks, ...) that triggered the finding, so
+    the report and UI can show exactly what to fix."""
     sev = severity or meta.get("severity", "info")
     if state == "fail":
         status = _SEV_STATUS.get(sev, "info")
@@ -164,6 +168,7 @@ def result(meta: dict, cid: str, state: str, message: str,
         "weight": meta.get("score", 0),
         "viol": meta.get("violation"),
         "viol_name": meta.get("violation_name"),
+        "evidence": list(evidence) if evidence else [],
         "source": "v2",
     }
 

@@ -10,6 +10,16 @@ register it in CHECKS, and remove it from analyzer.ALL_CHECKS.
 from app.services import catalog_engine as engine
 
 
+def _ev(names, cap=25):
+    """Normalise a list of offending item names into evidence strings, capping
+    long lists with a '... and N more' trailer so the report stays readable."""
+    out = [str(n) for n in names if n is not None and str(n) != ""]
+    if len(out) > cap:
+        extra = len(out) - cap
+        out = out[:cap] + [f"... and {extra} more"]
+    return out
+
+
 def _check_csrf(pol, meta):
     cid = "csrf_unconfigured"
     if not engine.enforced(pol, "VIOL_CSRF"):
@@ -411,13 +421,14 @@ def _check_evasions(pol, meta):
     if nd == 0:
         return engine.result(meta, cid, "pass",
                              f"All {total} evasion-technique checks are enabled.")
+    ev = _ev(e.get("description") or e.get("name") for e in disabled)
     if nd == total:
         return engine.result(meta, cid, "fail",
                              f"All {total} evasion-technique checks are disabled, so obfuscated "
-                             "attacks are not detected.")
+                             "attacks are not detected.", evidence=ev)
     return engine.result(meta, cid, "fail",
                          f"{nd} of {total} evasion-technique checks are disabled.",
-                         severity="warning", score=2)
+                         severity="warning", score=2, evidence=ev)
 
 
 def _check_http_compliance(pol, meta):
@@ -436,13 +447,14 @@ def _check_http_compliance(pol, meta):
     if nd == 0:
         return engine.result(meta, cid, "pass",
                              f"All {total} HTTP protocol compliance checks are enabled.")
+    ev = _ev(e.get("description") or e.get("name") for e in disabled)
     if nd == total:
         return engine.result(meta, cid, "fail",
                              f"All {total} HTTP protocol compliance checks are disabled, so malformed "
-                             "requests are not rejected.")
+                             "requests are not rejected.", evidence=ev)
     return engine.result(meta, cid, "fail",
                          f"{nd} of {total} HTTP protocol compliance checks are disabled.",
-                         severity="warning", score=2)
+                         severity="warning", score=2, evidence=ev)
 
 
 def _cookie_attr_check(pol, meta, cid, missing_pred, label):
@@ -620,14 +632,17 @@ def _check_param_value_metachars(pol, meta):
         if exc:
             en = ", ".join(f"{n} ({len(c)})" for n, c in exc[:10])
             msg += f" Additionally {len(exc)} parameter(s) allow specific meta-character exceptions: {en}."
-        return engine.result(meta, cid, "fail", msg, severity="warning", score=5)
+        ev = _ev([f"{n}: checking disabled" for n in disabled]
+                 + [f"{n}: allows {', '.join(str(x) for x in c)}" for n, c in exc])
+        return engine.result(meta, cid, "fail", msg, severity="warning", score=5, evidence=ev)
     if exc:
         en = ", ".join(f"{n} allows {len(c)}" for n, c in exc[:10])
         return engine.result(meta, cid, "fail",
                              f"All {len(params)} user-input parameter(s) have value meta-character checking "
                              f"enabled, but {len(exc)} define per-character exceptions that allow specific "
                              f"meta characters ({en}) — confirm each is intentional.",
-                             severity="info", score=0)
+                             severity="info", score=0,
+                             evidence=_ev(f"{n}: allows {', '.join(str(x) for x in c)}" for n, c in exc))
     return engine.result(meta, cid, "pass",
                          f"All {len(params)} user-input parameter(s) have value meta-character checking "
                          "enabled with no allowed exceptions.")
@@ -1082,7 +1097,8 @@ def _check_param_staging(pol, meta):
     return engine.result(meta, cid, "fail",
                          f"{len(staged)} of {len(params)} specific parameter(s) are in staging, so their "
                          "signatures and checks are not yet enforced.",
-                         severity="warning", score=5)
+                         severity="warning", score=5,
+                         evidence=_ev(p.get("name") for p in staged))
 
 
 def _check_url_signatures(pol, meta):
@@ -1100,17 +1116,20 @@ def _check_url_signatures(pol, meta):
         return engine.result(meta, cid, "fail",
                              "The wildcard (*) URL has attack-signature checks disabled, so signatures are "
                              f"not evaluated for any URL it matches.{ov}",
-                             severity="error", score=8)
+                             severity="error", score=8,
+                             evidence=_ev([u.get("name") for u in star_off + overrides]))
     if off:
         return engine.result(meta, cid, "fail",
                              f"{len(off)} URL(s) have attack-signature checks disabled, so signatures are "
                              f"not evaluated on requests to them.{ov}",
-                             severity="warning", score=3)
+                             severity="warning", score=3,
+                             evidence=_ev(u.get("name") for u in off))
     if overrides:
         return engine.result(meta, cid, "fail",
                              f"{len(overrides)} URL(s) have per-entity attack-signature overrides. "
                              "Confirm the overridden (disabled) signatures are intended.",
-                             severity="info", score=0)
+                             severity="info", score=0,
+                             evidence=_ev(u.get("name") for u in overrides))
     return engine.result(meta, cid, "pass",
                          f"All {len(urls)} URL(s) have attack-signature checks enabled with no per-entity "
                          "overrides.")
@@ -1132,17 +1151,20 @@ def _check_header_signatures(pol, meta):
         return engine.result(meta, cid, "fail",
                              "The wildcard (*) header has attack-signature checks disabled, so signatures "
                              f"are not evaluated for any header it matches.{ov}",
-                             severity="warning", score=3)
+                             severity="warning", score=3,
+                             evidence=_ev([h.get("name") for h in star_off + overrides]))
     if off:
         return engine.result(meta, cid, "fail",
                              f"{len(off)} header(s) have attack-signature checks disabled, so signatures "
                              f"are not evaluated on them.{ov}",
-                             severity="warning", score=2)
+                             severity="warning", score=2,
+                             evidence=_ev(h.get("name") for h in off))
     if overrides:
         return engine.result(meta, cid, "fail",
                              f"{len(overrides)} header(s) have per-entity attack-signature overrides. "
                              "Confirm the overridden (disabled) signatures are intended.",
-                             severity="info", score=0)
+                             severity="info", score=0,
+                             evidence=_ev(h.get("name") for h in overrides))
     return engine.result(meta, cid, "pass",
                          f"All {len(headers)} header(s) have attack-signature checks enabled with no "
                          "per-entity overrides.")
@@ -1163,17 +1185,20 @@ def _check_cookie_signatures(pol, meta):
         return engine.result(meta, cid, "fail",
                              "The wildcard (*) cookie has attack-signature checks disabled, so signatures "
                              f"are not evaluated for any cookie it matches.{ov}",
-                             severity="warning", score=3)
+                             severity="warning", score=3,
+                             evidence=_ev([c.get("name") for c in star_off + overrides]))
     if off:
         return engine.result(meta, cid, "fail",
                              f"{len(off)} cookie(s) have attack-signature checks disabled, so signatures "
                              f"are not evaluated on them.{ov}",
-                             severity="warning", score=2)
+                             severity="warning", score=2,
+                             evidence=_ev(c.get("name") for c in off))
     if overrides:
         return engine.result(meta, cid, "fail",
                              f"{len(overrides)} cookie(s) have per-entity attack-signature overrides. "
                              "Confirm the overridden (disabled) signatures are intended.",
-                             severity="info", score=0)
+                             severity="info", score=0,
+                             evidence=_ev(c.get("name") for c in overrides))
     return engine.result(meta, cid, "pass",
                          f"All {len(cookies)} cookie(s) have attack-signature checks enabled with no "
                          "per-entity overrides.")
@@ -1190,15 +1215,16 @@ def _check_cookie_staging(pol, meta):
     if not staged:
         return engine.result(meta, cid, "pass",
                              f"No cookies are in staging; all {len(cookies)} are actively enforced.")
+    ev = _ev(c.get("name") for c in staged)
     if any(c.get("name") == "*" for c in staged):
         return engine.result(meta, cid, "fail",
                              f"The wildcard (*) cookie is in staging, so cookie checks are not enforced "
                              f"for any cookie it matches ({len(staged)} cookie(s) staged in total).",
-                             severity="warning", score=4)
+                             severity="warning", score=4, evidence=ev)
     return engine.result(meta, cid, "fail",
                          f"{len(staged)} of {len(cookies)} cookie(s) are in staging, so their checks are "
                          "not yet enforced.",
-                         severity="warning", score=2)
+                         severity="warning", score=2, evidence=ev)
 
 
 def _learning_mode_check(pol, meta, cid, mode, setting, noun):
@@ -1347,11 +1373,15 @@ def _check_url_wildcard(pol, meta):
         if allowed:
             return R("fail",
                      f"A wildcard (*) URL accepts every path, so the {len(allowed)} explicit URL(s) "
-                     "defined are not enforced as an allow-list — any URL is still accepted. Remove the "
-                     "wildcard to enforce the explicit URL list.")
+                     "defined are not enforced as an allow-list — any URL is still accepted. Requests to "
+                     "undefined URLs are only checked against the wildcard's attack-signature settings, not "
+                     "the per-URL signature configuration intended for the explicit URLs. Remove the "
+                     "wildcard to enforce the explicit URL list and their signature checks.",
+                     evidence=_ev(u.get("name") for u in allowed))
         return R("fail",
                  "A wildcard (*) URL accepts every path and no URLs are restricted, so URL-level "
-                 "enforcement is effectively off.")
+                 "enforcement is effectively off and requests are only checked against the wildcard's "
+                 "attack-signature settings.")
     if allowed:
         extra = f" ({nd} URL(s) explicitly disallowed)" if nd else ""
         return R("pass",
@@ -1488,14 +1518,15 @@ def _check_url_staging(pol, meta):
     if not staged:
         return engine.result(meta, cid, "pass",
                              f"No URLs are in staging; all {len(urls)} are actively enforced.")
+    ev = _ev(u.get("name") for u in staged)
     if any(u.get("name") == "*" for u in staged):
         return engine.result(meta, cid, "fail",
                              f"The wildcard (*) URL is in staging, so checks — including attack signatures — "
                              f"for every URL it matches are not enforced ({len(staged)} URL(s) staged in total).",
-                             severity="error", score=8)
+                             severity="error", score=8, evidence=ev)
     return engine.result(meta, cid, "fail",
                          f"{len(staged)} of {len(urls)} URL(s) are in staging, so their checks — including "
-                         "attack signatures — are not yet enforced.")
+                         "attack signatures — are not yet enforced.", evidence=ev)
 
 
 def _check_file_type_staging(pol, meta):
@@ -1510,7 +1541,8 @@ def _check_file_type_staging(pol, meta):
     if staged:
         return engine.result(meta, cid, "fail",
                              f"{len(staged)} of {len(ft)} file type(s) are in staging, so their "
-                             "enforcement is not yet active.")
+                             "enforcement is not yet active.",
+                             evidence=_ev(f.get("name") for f in staged))
     return engine.result(meta, cid, "pass",
                          f"No file types are in staging; all {len(ft)} are actively enforced.")
 
