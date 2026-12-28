@@ -507,9 +507,11 @@ def _check_illegal_static_param(pol, meta):
         return engine.result(meta, cid, "na", "Skipped — the policy defines no parameters.")
     static = [p.get("name") for p in params if p.get("valueType") == "static-content"]
     if not static:
-        return engine.result(meta, cid, "pass",
-                             f"None of the {len(params)} parameter(s) are defined with static values, so "
-                             "the Illegal static parameter value violation has nothing to enforce.")
+        return engine.result(meta, cid, "fail",
+                             f"None of the {len(params)} parameter(s) are defined with static values. "
+                             "Static-value parameters give the tightest enforcement for fields that only "
+                             "ever carry a known set of values — consider defining them where applicable.",
+                             severity="info", score=0)
     names = ", ".join(str(n) for n in static[:10]) + (" …" if len(static) > 10 else "")
     return engine.result(meta, cid, "fail",
                          f"{len(static)} of {len(params)} parameter(s) are defined as static values "
