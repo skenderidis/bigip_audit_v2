@@ -478,6 +478,20 @@ def _check_cookie_samesite(pol, meta):
 _PARAM_SIG_SKIP_VTYPES = ("ignore", "xml", "json", "dynamic-content", "static-content")
 
 
+def _check_illegal_repeated_header(pol, meta):
+    """Illegal repeated header (VIOL_HEADER_REPEATED): simply verify the violation
+    is enabled (alarm and/or block)."""
+    cid = "illegal_repeated_header"
+    if engine.enforced(pol, "VIOL_HEADER_REPEATED"):
+        return engine.result(meta, cid, "pass",
+                             "The Illegal repeated header violation is enabled (alarm and/or block), so "
+                             "requests that repeat a header are detected.")
+    return engine.result(meta, cid, "fail",
+                         "The Illegal repeated header violation is not enabled (neither alarm nor block), "
+                         "so repeated headers are not detected. Enable it with alarm and block.",
+                         severity="warning", score=2)
+
+
 def _check_illegal_base64(pol, meta):
     """Illegal Base64 value (VIOL_PARAMETER_VALUE_BASE64): only does something if
     some parameter has Base64 value checking enabled for it to validate."""
@@ -1084,6 +1098,7 @@ CHECKS = {
     "param_signatures": _check_param_signatures,
     "param_staging": _check_param_staging,
     "illegal_base64": _check_illegal_base64,
+    "illegal_repeated_header": _check_illegal_repeated_header,
     "url_signatures": _check_url_signatures,
     "signature_sets": _check_signature_sets,
     "signature_staging": _check_signature_staging,

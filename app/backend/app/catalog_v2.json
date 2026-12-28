@@ -252,6 +252,17 @@
     "risk": "A URL with attack-signature checks disabled lets injection and exploit payloads through to it. Disabling signatures on the wildcard URL removes signature protection from every URL the policy serves. Per-entity overrides may silently disable signatures that would otherwise catch attacks.",
     "remediation": "Enable attack-signature checks on all URLs, and especially never disable them on the wildcard (*) URL, under Security > Policy > URLs. Review any per-entity signature overrides to confirm the disabled signatures are intended."
   },
+  "illegal_repeated_header": {
+    "label": "Illegal repeated header",
+    "violation": "VIOL_HEADER_REPEATED",
+    "violation_name": "Illegal repeated header",
+    "section": "Headers",
+    "severity": "warning",
+    "score": 2.0,
+    "txt": "The Illegal repeated header violation detects requests that send the same header more than once. It should be enabled (alarm and/or block).",
+    "risk": "Duplicate headers are a classic HTTP request-smuggling and parser-confusion vector, where the WAF and the back-end disagree on which header value applies. If the violation is disabled, such requests pass through unexamined.",
+    "remediation": "Enable the Illegal repeated header (VIOL_HEADER_REPEATED) violation with alarm and block under Security > Policy Building > Blocking."
+  },
   "illegal_base64": {
     "label": "Illegal Base64 value",
     "violation": "VIOL_PARAMETER_VALUE_BASE64",
