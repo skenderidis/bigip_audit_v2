@@ -542,6 +542,37 @@ def _check_param_staging(pol, meta):
                          severity="warning", score=5)
 
 
+def _check_url_signatures(pol, meta):
+    """Consolidated url_sig_disabled + url_star_sig_disabled + url_sig_overrides.
+    The wildcard (*) URL escalates to error (covers every URL)."""
+    cid = "url_signatures"
+    urls = pol.get("urls") or []
+    if not urls:
+        return engine.result(meta, cid, "na", "Skipped — no URLs are defined on the policy.")
+    star_off = [u for u in urls if u.get("name") == "*" and u.get("attackSignaturesCheck") is False]
+    off = [u for u in urls if u.get("name") != "*" and u.get("attackSignaturesCheck") is False]
+    overrides = [u for u in urls if u.get("signatureOverrides")]
+    ov = f" {len(overrides)} URL(s) also carry per-entity signature overrides." if overrides else ""
+    if star_off:
+        return engine.result(meta, cid, "fail",
+                             "The wildcard (*) URL has attack-signature checks disabled, so signatures are "
+                             f"not evaluated for any URL it matches.{ov}",
+                             severity="error", score=8)
+    if off:
+        return engine.result(meta, cid, "fail",
+                             f"{len(off)} URL(s) have attack-signature checks disabled, so signatures are "
+                             f"not evaluated on requests to them.{ov}",
+                             severity="warning", score=3)
+    if overrides:
+        return engine.result(meta, cid, "fail",
+                             f"{len(overrides)} URL(s) have per-entity attack-signature overrides. "
+                             "Confirm the overridden (disabled) signatures are intended.",
+                             severity="info", score=0)
+    return engine.result(meta, cid, "pass",
+                         f"All {len(urls)} URL(s) have attack-signature checks enabled with no per-entity "
+                         "overrides.")
+
+
 def _check_header_signatures(pol, meta):
     """Consolidated header_sig_disabled + header_sig_overrides. The 'cookie'
     header is skipped (cookies are evaluated by the cookie checks)."""
@@ -1030,6 +1061,7 @@ CHECKS = {
     "header_signatures": _check_header_signatures,
     "param_signatures": _check_param_signatures,
     "param_staging": _check_param_staging,
+    "url_signatures": _check_url_signatures,
     "signature_sets": _check_signature_sets,
     "signature_staging": _check_signature_staging,
     "signatures_disabled": _check_signatures_disabled,

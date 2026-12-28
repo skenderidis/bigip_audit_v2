@@ -241,6 +241,17 @@
     "risk": "Without Brute Force protection (or with it enabled but no login pages to watch), attackers can make unlimited automated login attempts, enabling password-guessing and credential-stuffing against user accounts.",
     "remediation": "Enable Brute Force protection and define the application's login page(s) under Security > Policy > Brute Force Attack Preventions / Login Pages, so repeated login attempts are detected and mitigated."
   },
+  "url_signatures": {
+    "label": "URL attack-signature coverage",
+    "violation": "VIOL_ATTACK_SIGNATURE",
+    "violation_name": "Attack signature detected",
+    "section": "URLs",
+    "severity": "warning",
+    "score": 3.0,
+    "txt": "Each configured URL should have attack-signature checks enabled so request content to that URL is scanned for exploit payloads. A URL with signature checks disabled — or the wildcard (*) URL, which covers every URL — leaves those requests unchecked. Per-entity signature overrides should also be reviewed.",
+    "risk": "A URL with attack-signature checks disabled lets injection and exploit payloads through to it. Disabling signatures on the wildcard URL removes signature protection from every URL the policy serves. Per-entity overrides may silently disable signatures that would otherwise catch attacks.",
+    "remediation": "Enable attack-signature checks on all URLs, and especially never disable them on the wildcard (*) URL, under Security > Policy > URLs. Review any per-entity signature overrides to confirm the disabled signatures are intended."
+  },
   "param_signatures": {
     "label": "Parameter attack-signature coverage",
     "violation": "VIOL_ATTACK_SIGNATURE",

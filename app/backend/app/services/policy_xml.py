@@ -373,6 +373,9 @@ def _urls(root):
         return []
     out = []
     for u in p.findall("url"):
+        overrides = [{"signatureId": a.get("sig_id"),
+                      "enabled": (a.text or "").strip().lower() != "disabled"}
+                     for a in u.findall("attack_signature")]
         out.append({
             "name": u.get("name"),
             "type": u.get("type"),
@@ -382,7 +385,7 @@ def _urls(root):
             "performStaging": _b(_txt(u, "in_staging", "false")),
             "wildcardOrder": _i(_txt(u, "wildcard_order")),
             "attackSignaturesCheck": _b(_txt(u, "check_attack_signatures", "true")),
-            "signatureOverrides": [],
+            "signatureOverrides": overrides,
         })
     # <urls><disallowed_urls><url .../> are the blocked URLs (block-list).
     dis = p.find("disallowed_urls")

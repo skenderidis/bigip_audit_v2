@@ -664,29 +664,9 @@ def check_signature_overview(pol: dict, cat: dict) -> list[dict]:
     return out
 
 
-def check_urls(pol: dict, cat: dict) -> list[dict]:
-    out: list[dict] = []
-    # url_staging / url_star_staging migrated to analyzer_v2 (url_staging check).
-    star_sig_disabled = 0
-    sig_disabled = overrides = 0
-    for u in pol["urls"]:
-        is_star = u.get("name") == "*"
-        if u.get("attackSignaturesCheck") is False:
-            if is_star: star_sig_disabled += 1
-            else:       sig_disabled += 1
-        if u.get("signatureOverrides"):
-            overrides += 1
-    if star_sig_disabled:
-        _push(out, _emit(cat, "url_star_sig_disabled"))
-    if sig_disabled:
-        _push(out, _emit(cat, "url_sig_disabled", f"({sig_disabled} URL(s))"))
-    if overrides:
-        _push(out, _emit(cat, "url_sig_overrides", f"({overrides} URL(s))"))
-    urls = pol["urls"]
-    if urls and not (star_sig_disabled or sig_disabled):
-        _push(out, _ok(cat, "url_sig_disabled",
-                       f"All {len(urls)} configured URL(s) enforce attack-signature checks."))
-    return out
+# check_urls fully migrated to analyzer_v2:
+#   url_staging / url_star_staging           -> url_staging
+#   url_sig_disabled / url_star_sig_disabled / url_sig_overrides -> url_signatures
 
 
 def check_parameters(pol: dict, cat: dict) -> list[dict]:
@@ -954,7 +934,7 @@ ALL_CHECKS = [
     # check_compliance — migrated to analyzer_v2 (consolidated HTTP protocol compliance check).
     # check_signature_sets — migrated to analyzer_v2 (signature_sets). Kept defined above.
     # check_signature_overview — migrated to analyzer_v2 (signature_staging / signatures_disabled / signatures_in_staging). Kept defined above.
-    check_urls,
+    # check_urls — fully migrated to analyzer_v2 (url_staging, url_signatures).
     check_parameters,
     check_headers,
     check_cookies,
